@@ -35,3 +35,5 @@ jobs:
       - run: docker build --target test -t relayflow-test .
       - run: docker build -t relayflow .
       - run: docker run --rm --network none relayflow
+      - run: docker build -f Dockerfile.web -t relayflow-web .
+      - run: docker run --rm --network none --entrypoint python3 relayflow-web -B demo/smoke.py

@@ -1,0 +1,29 @@
+ARG RELAYFLOW_WEB_BUILDER=builder-deps
+ARG RELAYFLOW_WEB_RUNTIME=runtime-deps
+
+FROM ubuntu:24.04 AS builder-deps
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    build-essential cmake ninja-build libssl-dev libsqlite3-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM ${RELAYFLOW_WEB_BUILDER} AS compile
+WORKDIR /src
+COPY CMakeLists.txt .
+COPY include/ include/
+COPY src/ src/
+RUN cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
+    && cmake --build build --parallel 2
+
+FROM ubuntu:24.04 AS runtime-deps
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    bash openssl python3 libsqlite3-0 libstdc++6 \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM ${RELAYFLOW_WEB_RUNTIME} AS web
+WORKDIR /opt/relayflow
+COPY --from=compile /src/build/relay-server /src/build/relay-client bin/
+COPY scripts/certs.sh scripts/certs.sh
+COPY demo/ demo/
+USER 1000:1000
+EXPOSE 10000
+CMD ["python3", "-B", "demo/server.py", "--host", "0.0.0.0", "--bin-dir", "bin"]

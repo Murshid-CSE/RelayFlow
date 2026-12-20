@@ -4,6 +4,8 @@
 
 [GitHub Actions build and test results](https://github.com/Murshid-CSE/RelayFlow/actions/workflows/ci.yml)
 
+The [browser demo guide](docs/WEB-DEMO.md) shows how to run synthetic transfers and inspect checkpoint recovery in a web interface.
+
 RelayFlow is a C++17 Linux CLI that uploads binary files over TCP and mutual TLS. It keeps verified checkpoints on the receiver. If a connection or process dies mid-upload, start the same transfer again and send only the missing byte ranges.
 
 ```mermaid

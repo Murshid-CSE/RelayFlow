@@ -1,0 +1,176 @@
+"use strict";
+
+const get = (id) => document.getElementById(id);
+const form = get("scenario-form");
+const labels = {
+  restart: "Server restart",
+  standard: "Standard transfer",
+  adaptive: "Adaptive chunks",
+};
+const formatter = new Intl.NumberFormat("en", { maximumFractionDigits: 2 });
+
+function bytes(value) {
+  if (value < 1024) return `${formatter.format(value)} B`;
+  if (value < 1024 ** 2) return `${formatter.format(value / 1024)} KiB`;
+  return `${formatter.format(value / 1024 ** 2)} MiB`;
+}
+
+function state(value, label) {
+  get("state").dataset.state = value;
+  get("state-label").textContent = label;
+}
+
+function exactMetric(id, shortValue, exactValue) {
+  get(id).textContent = shortValue;
+  const exact = get(`${id}-exact`);
+  exact.textContent = exactValue;
+  exact.hidden = !exactValue;
+}
+
+function prepare(scenario) {
+  get("report-caption").textContent = labels[scenario];
+  get("error").hidden = true;
+  get("results").hidden = true;
+  get("empty").hidden = false;
+  delete get("empty").dataset.running;
+  get("empty-title").textContent = "Ready for a run";
+  get("empty-text").textContent = "Run the demo to see real transfer measurements, checkpoint activity, and file verification.";
+  for (const id of ["size", "sent", "elapsed"]) exactMetric(id, "—", "");
+}
+
+function validResult(data, scenario) {
+  const count = (value) => Number.isSafeInteger(value) && value >= 0;
+  const fieldsValid = data && data.scenario === scenario &&
+    count(data.size_bytes) && data.size_bytes > 0 && count(data.sent_bytes) &&
+    Number.isFinite(data.elapsed_ms) && data.elapsed_ms >= 0 &&
+    typeof data.sha256 === "string" && /^[a-f0-9]{64}$/i.test(data.sha256) &&
+    Array.isArray(data.events) && data.events.length &&
+    data.events.every((event) => event && typeof event.label === "string" &&
+      typeof event.detail === "string");
+  if (!fieldsValid) return false;
+  if (scenario !== "restart") return true;
+  return count(data.verified_before_resume) && count(data.sent_after_resume) &&
+    data.verified_before_resume > 0 && data.sent_after_resume > 0 &&
+    data.verified_before_resume + data.sent_after_resume === data.size_bytes;
+}
+
+function showResult(data) {
+  exactMetric("size", bytes(data.size_bytes), `${formatter.format(data.size_bytes)} bytes`);
+  exactMetric("sent", bytes(data.sent_bytes), `${formatter.format(data.sent_bytes)} bytes`);
+  const milliseconds = formatter.format(data.elapsed_ms);
+  exactMetric("elapsed", data.elapsed_ms >= 1000
+    ? `${formatter.format(data.elapsed_ms / 1000)} s` : `${milliseconds} ms`,
+  data.elapsed_ms >= 1000 ? `${milliseconds} ms` : "");
+
+  const recovered = data.scenario === "restart";
+  get("recovery").hidden = !recovered;
+  if (recovered) {
+    const saved = data.verified_before_resume;
+    get("recovery-bar").max = data.size_bytes;
+    get("recovery-bar").value = saved;
+    get("saved-percent").textContent = `${formatter.format(100 * saved / data.size_bytes)}% already verified`;
+    get("verified").textContent = `${bytes(saved)} (${formatter.format(saved)} B)`;
+    get("after").textContent = `${bytes(data.sent_after_resume)} (${formatter.format(data.sent_after_resume)} B)`;
+  }
+
+  const events = data.events.map((event) => {
+    const item = document.createElement("li");
+    const label = document.createElement("strong");
+    const detail = document.createElement("p");
+    label.textContent = event.label;
+    detail.textContent = event.detail;
+    item.append(label, detail);
+    return item;
+  });
+  get("timeline").replaceChildren(...events);
+  get("hash").textContent = data.sha256.toLowerCase();
+  get("copy").textContent = "Copy hash";
+  get("copy").hidden = !navigator.clipboard;
+  get("empty").hidden = true;
+  get("results").hidden = false;
+  state("complete", "Verified");
+  get("announcement").textContent = recovered
+    ? `Transfer verified. The client sent ${formatter.format(data.sent_after_resume)} bytes after the restart.`
+    : "Transfer complete. The output file hash matched the input.";
+}
+
+function selection() {
+  return form.querySelector('input[name="scenario"]:checked').value;
+}
+
+form.addEventListener("change", () => {
+  prepare(selection());
+  state("ready", "Ready");
+});
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (get("run").disabled) return;
+
+  const scenario = selection();
+  prepare(scenario);
+  get("scenarios").disabled = true;
+  get("run").disabled = true;
+  get("run-label").textContent = "Running…";
+  get("empty").dataset.running = "true";
+  get("empty-title").textContent = "Running the transfer";
+  get("empty-text").textContent = "The demo server is running the scenario on a synthetic file.";
+  get("announcement").textContent = `Running ${labels[scenario].toLowerCase()}.`;
+  state("running", "Running");
+
+  const controller = new AbortController();
+  const coldStart = setTimeout(() => {
+    const message = "The server may be waking up. This can take about a minute.";
+    get("empty-text").textContent = message;
+    get("announcement").textContent = message;
+  }, 8000);
+  const deadline = setTimeout(() => controller.abort(), 90000);
+
+  try {
+    const response = await fetch("/api/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ scenario }),
+      signal: controller.signal,
+      cache: "no-store",
+      credentials: "omit",
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      const fallback = response.status === 429 ? "Another demo is running. Wait a moment and try again."
+        : "The demo server is temporarily unavailable. Try again in a moment.";
+      throw new Error(data && typeof data.error === "string" ? data.error : fallback);
+    }
+    if (!validResult(data, scenario)) {
+      throw new Error("The server returned an incomplete report. Please try again.");
+    }
+    showResult(data);
+  } catch (error) {
+    get("empty").hidden = true;
+    get("error-text").textContent = error.name === "AbortError"
+      ? "The demo timed out. The server may have been waking up. Try again in a moment."
+      : error instanceof TypeError
+        ? "Could not connect to the demo server. Check your connection and try again."
+        : error.message;
+    get("error").hidden = false;
+    state("error", "Try again");
+  } finally {
+    clearTimeout(coldStart);
+    clearTimeout(deadline);
+    get("scenarios").disabled = false;
+    get("run").disabled = false;
+    get("run-label").textContent = "Run demo";
+  }
+});
+
+get("copy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(get("hash").textContent);
+    get("copy").textContent = "Copied";
+    get("announcement").textContent = "Copied the verified SHA-256 hash.";
+  } catch {
+    get("announcement").textContent = "Could not copy automatically. Select the hash to copy it.";
+  }
+});
+
+get("run").disabled = false;

@@ -3,6 +3,9 @@ benchmarks/local-results
 .git
 *.pem
 *.key
+*.crt
+.env
+.env.*
 *.db*
 .lab
 __pycache__

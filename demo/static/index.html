@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Run RelayFlow against a synthetic file and inspect how verified TCP transfer checkpoints survive a server restart.">
+  <meta name="theme-color" content="#10171c">
+  <title>RelayFlow · Network transfer demo</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#lab">Skip to the demo</a>
+  <header class="site-header">
+    <div class="container header-row">
+      <a class="brand" href="/" aria-label="RelayFlow demo home">
+        <svg class="brand-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect x="1" y="1" width="30" height="30" rx="9"/>
+          <path d="M8 12h15m-4-4 4 4-4 4M24 20H9m4-4-4 4 4 4"/>
+        </svg>
+        <span>RelayFlow</span>
+      </a>
+      <a class="source-link" href="https://github.com/Murshid-CSE/RelayFlow">
+        Source on GitHub
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5 4h7v7M12 4 4 12"/></svg>
+      </a>
+    </div>
+  </header>
+
+  <main class="container" id="lab">
+    <section class="intro" aria-labelledby="page-title">
+      <p class="eyebrow"><span></span> Interactive network lab</p>
+      <h1 id="page-title">Interrupt a transfer.<br><em>Watch it recover.</em></h1>
+      <p class="intro-text">Run the C++ engine on a synthetic file. Restart the server mid-transfer and see how verified checkpoints save the work already done.</p>
+    </section>
+
+    <div class="workspace">
+      <section class="panel controls" aria-labelledby="controls-title">
+        <h2 id="controls-title">Transfer scenario</h2>
+        <form id="scenario-form">
+          <fieldset id="scenarios">
+            <legend class="sr-only">Choose a transfer scenario</legend>
+            <label class="choice">
+              <input type="radio" name="scenario" value="restart" checked>
+              <span class="choice-card">
+                <span class="choice-title">Server restart</span>
+                <span class="choice-description">Interrupt and resume from disk.</span>
+              </span>
+            </label>
+            <label class="choice">
+              <input type="radio" name="scenario" value="standard">
+              <span class="choice-card">
+                <span class="choice-title">Standard transfer</span>
+                <span class="choice-description">Send the full file with fixed chunks.</span>
+              </span>
+            </label>
+            <label class="choice">
+              <input type="radio" name="scenario" value="adaptive">
+              <span class="choice-card">
+                <span class="choice-title">Adaptive chunks</span>
+                <span class="choice-description">Adjust chunk size using ACK latency.</span>
+              </span>
+            </label>
+          </fieldset>
+          <button id="run" class="primary-button" type="submit" disabled>
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m7 4 9 6-9 6V4Z"/></svg>
+            <span id="run-label">Run demo</span>
+          </button>
+          <noscript><p class="setup-note">Enable JavaScript to run the interactive demo.</p></noscript>
+        </form>
+
+        <div class="lab-note">
+          <span class="lab-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none"><path d="M10 2.5 16 5v4.4c0 3.4-2.4 6.3-6 8.1-3.6-1.8-6-4.7-6-8.1V5l6-2.5Z"/><path d="m7.5 10 1.7 1.7 3.4-3.4"/></svg>
+          </span>
+          <p><strong>Synthetic data only</strong><br>Transfers run over loopback on the demo server. No file upload or account is required.</p>
+        </div>
+      </section>
+
+      <section class="panel report" aria-labelledby="report-title" id="report">
+        <div class="report-header">
+          <div>
+            <h2 id="report-title">Transfer report</h2>
+            <p id="report-caption">Server restart</p>
+          </div>
+          <span class="status" id="state" data-state="ready"><span></span><span id="state-label">Ready</span></span>
+        </div>
+        <dl class="metrics" aria-label="Transfer measurements">
+          <div><dt>File size</dt><dd id="size">—</dd><small id="size-exact" hidden></small></div>
+          <div><dt>Bytes sent</dt><dd id="sent">—</dd><small id="sent-exact" hidden></small></div>
+          <div><dt>Elapsed time</dt><dd id="elapsed">—</dd><small id="elapsed-exact" hidden></small></div>
+        </dl>
+        <p class="sr-only" id="announcement" role="status" aria-live="polite"></p>
+        <div id="empty" class="placeholder">
+          <svg class="placeholder-icon" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+            <rect x="5" y="15" width="13" height="18" rx="3"/><rect x="30" y="15" width="13" height="18" rx="3"/>
+            <path d="M21 24h6m-14-3h-3m3 6h-3m28-6h-3m3 6h-3"/>
+          </svg>
+          <h3 id="empty-title">Ready for a run</h3>
+          <p id="empty-text">Run the demo to see real transfer measurements, checkpoint activity, and file verification.</p>
+        </div>
+        <div id="error" class="error" role="alert" hidden>
+          <h3>Could not complete the run</h3>
+          <p id="error-text"></p>
+        </div>
+        <div id="results" class="results" hidden>
+          <section id="recovery" class="recovery" aria-labelledby="recovery-title" hidden>
+            <div class="detail-heading">
+              <h3 id="recovery-title">Bytes at restart</h3>
+              <span id="saved-percent" class="recovery-percent"></span>
+            </div>
+            <progress id="recovery-bar" value="0" max="1" aria-label="Share already verified at restart"></progress>
+            <dl class="recovery-legend">
+              <div><dt><span></span> Verified before resume</dt><dd id="verified"></dd></div>
+              <div><dt><span></span> Sent after resume</dt><dd id="after"></dd></div>
+            </dl>
+          </section>
+          <section class="timeline-section" aria-labelledby="timeline-title">
+            <h3 id="timeline-title">Transfer timeline</h3>
+            <ol id="timeline" class="timeline"></ol>
+          </section>
+          <section class="checksum" aria-labelledby="checksum-title">
+            <div class="detail-heading">
+              <h3 id="checksum-title">Verified file SHA-256</h3>
+              <button id="copy" class="copy-button" type="button" hidden>Copy hash</button>
+            </div>
+            <code id="hash"></code>
+          </section>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="container site-footer">
+    <p>RelayFlow · C++17 · TCP over mutual TLS · SQLite checkpoints</p>
+    <a href="https://github.com/Murshid-CSE/RelayFlow/blob/main/README.md">Setup and documentation</a>
+  </footer>
+</body>
+</html>
