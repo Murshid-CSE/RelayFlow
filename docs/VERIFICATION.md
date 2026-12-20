@@ -12,7 +12,7 @@ Verification ran in an Ubuntu 24.04 Linux container under Docker Desktop and WSL
 | GDB | Stopped at `relay::Store::put` with offset 16,384 and a 2-byte chunk. The backtrace reached the out-of-order storage test. |
 | Original-release compatibility | Built v1.0.0 from the verified source ZIP at commit `4d8ff6b`. After a server kill, v1.0.1 reopened the same output root. The new client transferred one missing byte for the 16,385-byte partial upload and zero for a previously published file. Both outputs matched. |
 | Benchmark suite | 24 of 24 trials completed with the expected independent SHA-256 digest |
-| GitHub Actions | Workflow prepared. No remote CI run took place. |
+| GitHub Actions | [Public workflow results](https://github.com/Murshid-CSE/RelayFlow/actions/workflows/ci.yml) |
 
 The normal and sanitizer logs contain the test names, durations and results reported by CTest. The [audit report](AUDIT.md) documents the regression reproduced against the original checkpoint logic and the changes that resolved it.
 
