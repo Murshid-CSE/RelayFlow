@@ -88,3 +88,48 @@ TEST_F(DiskTest, CompletesAfterPublicationBeforeDatabaseUpdate) {
     EXPECT_EQ(store.begin(meta).size(), 1u);
     EXPECT_FALSE(fs::exists(root / ".relayflow" / (transfer_id(meta) + ".part")));
 }
+
+TEST_F(DiskTest, CanRetryAfterWholeFileMismatch) {
+    const Bytes expected{1, 2, 3};
+    const Bytes wrong{1, 2, 9};
+    const Meta meta{"recover.bin", expected.size(), digest(expected)};
+    {
+        Store store(root.string());
+        store.begin(meta);
+        store.put(meta, 0, wrong, digest(wrong));
+        EXPECT_THROW(store.finish(meta), Error);
+        EXPECT_FALSE(fs::exists(root / meta.name));
+    }
+    Store store(root.string());
+    EXPECT_TRUE(store.begin(meta).empty());
+    EXPECT_TRUE(store.put(meta, 0, expected, digest(expected)));
+    store.finish(meta);
+    EXPECT_TRUE(fs::exists(root / meta.name));
+}
+
+TEST_F(DiskTest, MismatchLeavesPublishedInodeUntouched) {
+    const Bytes expected{1, 2, 3};
+    const Bytes wrong{1, 2, 9};
+    const Meta meta{"visible.bin", expected.size(), digest(expected)};
+    Store store(root.string());
+    store.begin(meta);
+    store.put(meta, 0, wrong, digest(wrong));
+    const auto stage = root / ".relayflow" / (transfer_id(meta) + ".part");
+    fs::create_hard_link(stage, root / meta.name);
+    EXPECT_THROW(store.finish(meta), Error);
+    EXPECT_EQ(store.begin(meta).size(), 1u);
+    std::ifstream input(root / meta.name, std::ios::binary);
+    const Bytes actual{std::istreambuf_iterator<char>(input), {}};
+    EXPECT_EQ(actual, wrong);
+}
+
+TEST_F(DiskTest, EnforcesReservationCapacityWithoutAllocatingPayloads) {
+    Store store(root.string());
+    for (int i = 0; i < 8; ++i) {
+        const Meta meta{"large" + std::to_string(i), max_file, {}};
+        EXPECT_TRUE(store.begin(meta).empty());
+        EXPECT_EQ(fs::file_size(root / ".relayflow" / (transfer_id(meta) + ".part")), 0u);
+    }
+    EXPECT_THROW(store.begin({"too-much", 1, {}}), Error);
+    EXPECT_TRUE(store.begin({"large0", max_file, {}}).empty());
+}

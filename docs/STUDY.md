@@ -31,7 +31,7 @@ On paper, derive STATE and the gaps for a 32,771-byte file with just the second 
 
 - `tls_context` loads a CA, a role certificate and private key. `Channel` attaches a socket, requires the configured SAN, and performs the mutual TLS handshake. OpenSSL implements the TLS cryptography, certificate logic and record layer.
 - `tcp_socket` creates a nonblocking descriptor. `local_address` builds a loopback socket address. `connect_local` waits on EINPROGRESS then checks SO_ERROR. `listen_local` binds and listens with SO_REUSEADDR for quick restart.
-- `wait_socket` polls until the same monotonic deadline. `check_time` enforces the budget even when reads keep making small amounts of progress. `deadline` starts a fresh budget for a handshake or frame.
+- `wait_socket` polls until the same monotonic deadline and computes its timeout from a single clock reading. It never hands a negative timeout to `poll`. `check_time` enforces the budget even when reads keep making small amounts of progress. `deadline` starts a fresh budget for a handshake or frame.
 - `wait_for_tls` decodes WANT_READ and WANT_WRITE using SSL_get_error. It waits for the readiness OpenSSL requested, which can differ from the operation the caller originally attempted.
 - `read_exact` and `write_all` advance by the exact byte count. `send` uses the same deadline across header and body. `receive` validates expected message types and sizes before allocating. `goodbye` attempts a TLS close notification without blocking on the peer.
 - `--read-delay-ms` slows the server's reads for DATA bodies. TLS will segment payloads internally, so the number of read calls can vary by run.
@@ -55,7 +55,7 @@ In `include/relay/store.hpp` and `src/store.cpp`:
 - `file_status` checks regular files. `directory_status` enforces ownership and write permissions. `write_at` retries partial writes and writes at an explicit offset. `stage` opens or creates a deterministic staging filename. `verify_final` checks size and digest. `clean_stage` removes the private staging name and syncs the directory.
 - `completed` reads the completion flag. `checkpoints` enumerates sorted rows. `begin` reserves a name or reopens a prior transfer and revalidates its checkpoints. It removes invalid incomplete checkpoints transactionally.
 - `put` validates digest and offsets, recognizes an exact replay, writes and syncs data, and inserts the checkpoint. Index order lets it check the last record that starts before the incoming range ends. If that record ends before the incoming range starts, all earlier non-overlapping records also end before it.
-- `finish` checks coverage and full-file digest, makes the output visible with a hard link, syncs the directory, commits completion and cleans up the extra filename.
+- `finish` checks coverage and full-file digest, makes the output visible with a hard link, syncs the directory, commits completion and cleans up the extra filename. If a full upload fails the digest check before publication, it clears staging data and range rows so the same transfer can be retried. `require_unpublished` prevents that reset when a destination entry is visible.
 
 The WAL, storage sync and file publication solve different problems. Work through every row in the [crash window table](STORAGE.md). For each row, state whether the client can skip the bytes, whether the final path is visible, and what the next BEGIN and FINISH do.
 

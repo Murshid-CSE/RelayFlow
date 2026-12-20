@@ -15,20 +15,20 @@ The suite uses one deterministic binary input and new local directories for ever
 | Slow read | 10 ms delay per DATA body read attempt, at most 16 KiB per read |
 | Restart | 8 ms sender pause per chunk to observe progress, then SIGKILL around one-quarter verified, 250 ms downtime, and restart on the same output root |
 
-## Measured results
+## RelayFlow 1.0.1 measurements
 
 Ubuntu 24.04.5 userspace in Docker Desktop on the WSL2 Linux kernel 6.6.87.2, x86-64 AMD Ryzen 7 7730U, GCC 13.3, OpenSSL 3.0.13 and SQLite 3.45.1. Two trials for each of the 12 combinations used a 4 MiB file. All 24 outputs matched the independent digest.
 
 | Scenario | Fixed 64 KiB | Fixed 256 KiB | Adaptive |
 |---|---:|---:|---:|
-| Loopback median MiB/s | 6.30 | 18.50 | 16.69 |
-| Delay median MiB/s | 0.62 | 2.32 | 0.16 |
-| Slow read median MiB/s | 1.02 | 1.32 | 1.02 |
-| Restart median MiB/s | 2.92 | 5.83 | 6.25 |
+| Loopback median MiB/s | 7.39 | 18.48 | 18.48 |
+| Delay median MiB/s | 0.63 | 2.32 | 0.16 |
+| Slow read median MiB/s | 1.02 | 1.32 | 1.06 |
+| Restart median MiB/s | 2.84 | 5.79 | 5.94 |
 
-In the six restart trials, the next successful STATE was observed **0.314–0.320 seconds** after starting the kill operation. That includes the intentional 250 ms downtime and client retry timing. Both fixed strategies resumed with **1,048,576 bytes verified** and submitted **3,145,728 bytes** after resume. Adaptive resumed with **1,441,792 bytes verified** and submitted **2,752,512 bytes** after resume. The kill condition observes the first recorded progress at or above one quarter. Chunk boundaries let adaptive pass that threshold before the signal. Each restarted transfer sent exactly the missing complement after its successful resume event.
+In the six restart trials, the next successful STATE was observed **0.314–0.325 seconds** after starting the kill operation. That includes the intentional 250 ms downtime and client retry timing. Both fixed strategies resumed with **1,048,576 bytes verified** and submitted **3,145,728 bytes** after resume. Adaptive resumed with **1,441,792 bytes verified** and submitted **2,752,512 bytes** after resume. The kill condition observes the first recorded progress at or above one quarter. Chunk boundaries let adaptive pass that threshold before the signal. Each restarted transfer sent exactly the missing complement after its successful resume event.
 
-In loopback trials, the sampled aggregate RSS peak across both processes reached approximately 21–23 MiB depending on strategy. Mean aggregate CPU time for the two trials was 0.30 seconds for fixed 64 KiB, 0.15 seconds for fixed 256 KiB and 0.16 seconds for adaptive. The complete CPU, RSS, chunk size and restart measurements are in the raw data.
+In loopback trials, the sampled aggregate RSS peak across both processes reached approximately 21–23 MiB depending on strategy. Mean aggregate CPU time for the two trials was 0.23 seconds for fixed 64 KiB, 0.14 seconds for fixed 256 KiB and 0.16 seconds for adaptive. The complete CPU, RSS, chunk size and restart measurements are in the raw data.
 
 The injected fixed ACK delay caused the controller to converge to 16 KiB chunks. More checkpoints meant more delay per MiB, so adaptive fell below both fixed baselines. On loopback, fewer checkpoints helped larger chunks. The test is small and conditions favor local storage and TLS. Separate measurement on a real authorized link would be needed to estimate network performance.
 

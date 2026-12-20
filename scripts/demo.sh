@@ -56,5 +56,19 @@ echo "Restarting the upload with adaptive chunk sizing."
 grep -m1 -F '"event":"resume"' "$lab/restarted-client.log"
 cat "$lab/restarted-client.out"
 cmp -- "$lab/in/sample.bin" "$lab/out/sample.bin"
+python3 - "$lab/restarted-client.log" "$lab/restarted-client.out" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as log:
+    resume = next(event for event in map(json.loads, log) if event["event"] == "resume")
+with open(sys.argv[2], encoding="utf-8") as result:
+    complete = json.load(result)
+remaining = resume["size"] - resume["verified"]
+if not (0 < resume["verified"] < resume["size"] and complete["id"] == resume["id"]
+        and complete["sent"] == remaining):
+    raise SystemExit("Recovery did not send exactly the unverified payload")
+print(f"Resumed with {resume['verified']:,} verified bytes and sent {remaining:,} remaining bytes.")
+PY
 sha256sum -- "$lab/in/sample.bin" "$lab/out/sample.bin"
 echo "Recovery verified. Both files match byte for byte."

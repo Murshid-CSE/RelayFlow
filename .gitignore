@@ -1,4 +1,5 @@
 /build*/
+/benchmarks/local-results/
 /.lab/
 *.crt
 *.csr

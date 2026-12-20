@@ -15,7 +15,7 @@
 ## Resume bullet options
 
 - Built RelayFlow, a C++17 TCP/TLS file transfer engine with SQLite checkpoint recovery, binary framing, and a bounded worker pool.
-- Implemented idempotent range writes and ordered publication. Verified crash recovery and integrity with GoogleTest, independent Python wire fixtures, and sanitizer builds.
+- Implemented idempotent range writes and verified a 6 MiB transfer recovered from server termination while resending only missing bytes. Added regression coverage for whole-file mismatch recovery, TLS trust validation and frame deadlines.
 - Benchmarked fixed and adaptive chunk sizing across local delay, slow-read, and restart scenarios. Measured throughput, CPU time, sampled RSS, recovery time and payload sent after resume.
 
 Use the measured figures from the benchmark report when discussing a specific trial. Keep the environment and injected delay attached to any numbers you present.

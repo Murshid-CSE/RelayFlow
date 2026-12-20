@@ -62,4 +62,6 @@ sequenceDiagram
 
 A TCP acknowledgement covers bytes received by the peer's TCP stack. It says nothing about application parsing, database commits or a completed file. Here ACK follows the data sync and SQLite commit. DONE follows verification and publication. A lost DONE is handled by another BEGIN and FINISH. The failure model covers process exit and restart on a functioning Linux filesystem with working sync primitives. Storage loss, a compromised host or a malicious trusted client require other controls.
 
+A whole-file mismatch can occur even when each DATA message has a valid chunk hash. When the destination is still unpublished, the receiver resets the stage and clears the range ledger. It returns ERROR. A new invocation with the original name and bytes can upload the file again with the same transfer ID.
+
 A session timeout covers one handshake or one frame including repeated partial operations. The sender reconnects on transport failures with capped exponential backoff. Certificate, protocol, naming, integrity and filesystem failures need investigation. Expensive hashing or very slow disks can also cause timeouts. Increase the deadline when testing very large inputs.

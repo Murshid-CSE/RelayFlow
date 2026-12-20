@@ -20,7 +20,7 @@ CREATE TABLE chunks (
 
 `id` is lowercase hex SHA-256 of the encoded BEGIN metadata. `digest` records the expected chunk SHA-256 as lowercase hex. The store derives staging names as `<id>.part`. Each checkpoint row covers a half-open byte range. The primary key serves ordered reads and the overlap lookup. File size, completeness, alignment, transfer limits and range overlaps also have application checks.
 
-SQLite uses foreign keys, WAL, and synchronous FULL. Each successful insert is committed by SQLite. For incomplete transfers, BEGIN reads the staged ranges, verifies their digests, and removes invalid rows before advertising STATE. A completed transfer rechecks the published file. Access to SQLite and staging file operations is serialized within the server.
+SQLite uses foreign keys, WAL, and synchronous FULL. Startup verifies that SQLite actually selected WAL mode. Each successful insert is committed by SQLite. For incomplete transfers, BEGIN reads the staged ranges, verifies their digests, and removes invalid rows before advertising STATE. A completed transfer rechecks the published file. Access to SQLite and staging file operations is serialized within the server. [SQLite journal mode documentation](https://sqlite.org/pragma.html#pragma_journal_mode)
 
 ## Crash windows
 
@@ -30,10 +30,13 @@ SQLite uses foreign keys, WAL, and synchronous FULL. Each successful insert is c
 | Mid-frame | TCP/TLS parsing fails before Store receives the truncated DATA. |
 | After write or file sync, before SQLite insert commits | The range remains unverified in SQLite. The client retransmits it and the server overwrites those offsets. |
 | After commit, before ACK arrives | The next BEGIN advertises the verified bytes. The sender can skip them. |
+| After clearing an invalid stage, before deleting its checkpoint rows | BEGIN finds that the saved ranges have no corresponding staged bytes and removes the stale rows. |
 | After publishing the hard link, before setting complete | The staging path and final path refer to the same inode. FINISH verifies the bytes and completes the ordered publication again. |
 | After setting complete, before staging name removal or DONE | BEGIN verifies the final file and cleans the staged name. FINISH can return the same digest again. |
 
 The published basename is created with `linkat`, which refuses to overwrite an existing entry. The server syncs the output directory before marking completion. If the final path exists in the narrow publish-before-commit window, it must be the stage inode. The stage entry is removed only after the completed state has committed. Staging and final files stay on one filesystem and publication preserves permissions.
+
+If all ranges are present but their assembled contents disagree with the declared file hash, FINISH clears only unpublished staging contents and checkpoints. The server fails the invocation and keeps the name reservation. If a destination entry already exists, the server preserves it and reports the mismatch for the operator to investigate.
 
 Inspect a local lab after the server stops.
 

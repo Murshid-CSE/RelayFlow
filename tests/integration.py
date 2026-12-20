@@ -3,6 +3,7 @@ import concurrent.futures
 import hashlib
 import json
 from pathlib import Path
+import select
 import socket
 import ssl
 import sqlite3
@@ -71,10 +72,10 @@ class RelayTest(unittest.TestCase):
         self.server = None
         self.addCleanup(self.stop)
 
-    def start(self, *extra):
+    def start(self, *extra, certs=None):
         self.server = subprocess.Popen(
             [str(BIN / "relay-server"), "--root", str(self.output),
-             "--certs", str(self.certs), "--port", str(self.port), *extra],
+             "--certs", str(certs or self.certs), "--port", str(self.port), *extra],
             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
         )
         line = self.server.stderr.readline()
@@ -236,6 +237,67 @@ class RelayTest(unittest.TestCase):
                 started = time.monotonic()
                 self.stop()
                 self.assertLess(time.monotonic() - started, 1.2)
+
+    def test_whole_file_mismatch_can_be_retried_after_restart(self):
+        self.start()
+        name = "whole-file.bin"
+        data = b"\x10" * BLOCK + b"\x20"
+        (self.source / name).write_bytes(data)
+        with self.peer() as peer:
+            peer.sendall(frame(1, begin(name, data)))
+            self.assertEqual(receive(peer)[0], 2)
+            # Both DATA digests are valid, but together the bytes disagree with BEGIN.
+            peer.sendall(frame(3, chunk(0, data[:BLOCK])))
+            self.assertEqual(receive(peer)[0], 4)
+            peer.sendall(frame(3, chunk(BLOCK, b"\x21")))
+            self.assertEqual(receive(peer)[0], 4)
+            peer.sendall(frame(5))
+            kind, detail = receive(peer)
+            self.assertEqual(kind, 7)
+            self.assertIn(b"Checkpoints cleared", detail)
+        self.assertFalse((self.output / name).exists())
+        self.stop()
+        self.start()
+        self.assertEqual(self.client(name)["sent"], len(data))
+        self.assertEqual((self.output / name).read_bytes(), data)
+
+    def test_partial_frame_uses_one_deadline(self):
+        self.start("--workers", "1", "--timeout-ms", "600")
+        name = "deadline.bin"
+        data = b"deadline"
+        (self.source / name).write_bytes(data)
+        with self.peer() as peer:
+            wire = frame(1, begin(name, data))
+            # The first 12 bytes complete the header well before the common
+            # deadline. The body keeps arriving past that same deadline.
+            for byte in wire[:24]:
+                peer.sendall(bytes([byte]))
+                readable, _, _ = select.select([peer], [], [], 0.035)
+                if readable:
+                    self.assertEqual(peer.recv(1), b"")
+                    break
+            else:
+                self.fail("continuous partial progress extended the frame deadline")
+        self.assertEqual(self.client(name)["sent"], len(data))
+
+    def test_maximum_chunk_with_slow_tls_reader(self):
+        self.start("--read-delay-ms", "3")
+        name = "max-chunk.bin"
+        data = bytes(range(256)) * 4096 + b"\x00\xff"
+        (self.source / name).write_bytes(data)
+        self.assertEqual(self.client(name, "--chunk", "1048576")["sent"], len(data))
+        self.assertEqual((self.output / name).read_bytes(), data)
+
+    def test_cpp_client_rejects_server_from_unrelated_ca(self):
+        other_certs = self.folder / "other-ca"
+        subprocess.run(["bash", str(ROOT / "scripts/certs.sh"), str(other_certs)],
+                       check=True, capture_output=True, timeout=10)
+        self.start(certs=other_certs)
+        name = "untrusted.bin"
+        (self.source / name).write_bytes(b"local test")
+        failure = self.client(name, "--retries", "0", ok=False)
+        self.assertIn("TLS", failure.stderr)
+        self.assertFalse((self.output / name).exists())
 
 
 if __name__ == "__main__":

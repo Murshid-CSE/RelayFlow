@@ -1,10 +1,10 @@
-Start testing: Dec 20 20:49 UTC
+Start testing: Dec 20 21:02 UTC
 ----------------------------------------------------------
 1/3 Testing: first_tcp
 1/3 Test: first_tcp
 Command: "/work/build/first_tcp"
 Directory: /work/build
-"first_tcp" start time: Dec 20 20:49 UTC
+"first_tcp" start time: Dec 20 21:02 UTC
 Output:
 ----------------------------------------------------------
 loopback TCP echo passed
@@ -12,7 +12,39 @@ loopback TCP echo passed
 Test time =   0.01 sec
 ----------------------------------------------------------
 Test Passed.
-"first_tcp" end time: Dec 20 20:49 UTC
+"first_tcp" end time: Dec 20 21:02 UTC
+"first_tcp" time elapsed: 00:00:00
+----------------------------------------------------------
+
+1/3 Testing: first_tcp
+1/3 Test: first_tcp
+Command: "/work/build/first_tcp"
+Directory: /work/build
+"first_tcp" start time: Dec 20 21:02 UTC
+Output:
+----------------------------------------------------------
+loopback TCP echo passed
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"first_tcp" end time: Dec 20 21:02 UTC
+"first_tcp" time elapsed: 00:00:00
+----------------------------------------------------------
+
+1/3 Testing: first_tcp
+1/3 Test: first_tcp
+Command: "/work/build/first_tcp"
+Directory: /work/build
+"first_tcp" start time: Dec 20 21:02 UTC
+Output:
+----------------------------------------------------------
+loopback TCP echo passed
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"first_tcp" end time: Dec 20 21:02 UTC
 "first_tcp" time elapsed: 00:00:00
 ----------------------------------------------------------
 
@@ -20,11 +52,11 @@ Test Passed.
 2/3 Test: unit
 Command: "/work/build/unit_tests"
 Directory: /work/build
-"unit" start time: Dec 20 20:49 UTC
+"unit" start time: Dec 20 21:02 UTC
 Output:
 ----------------------------------------------------------
 Running main() from ./googletest/src/gtest_main.cc
-[==========] Running 9 tests from 5 test suites.
+[==========] Running 12 tests from 5 test suites.
 [----------] Global test environment set-up.
 [----------] 2 tests from Framing
 [ RUN      ] Framing.HeaderBigEndian
@@ -35,8 +67,8 @@ Running main() from ./googletest/src/gtest_main.cc
 
 [----------] 1 test from Identity
 [ RUN      ] Identity.DigestAndMetadata
-[       OK ] Identity.DigestAndMetadata (4 ms)
-[----------] 1 test from Identity (4 ms total)
+[       OK ] Identity.DigestAndMetadata (1 ms)
+[----------] 1 test from Identity (2 ms total)
 
 [----------] 1 test from Checkpoint
 [ RUN      ] Checkpoint.FindsLargeAndDisjointGaps
@@ -48,25 +80,151 @@ Running main() from ./googletest/src/gtest_main.cc
 [       OK ] Adaptive.GrowsAndShrinks (0 ms)
 [----------] 1 test from Adaptive (0 ms total)
 
-[----------] 4 tests from DiskTest
+[----------] 7 tests from DiskTest
 [ RUN      ] DiskTest.OutOfOrderDuplicateAndRestart
-[       OK ] DiskTest.OutOfOrderDuplicateAndRestart (78 ms)
+[       OK ] DiskTest.OutOfOrderDuplicateAndRestart (63 ms)
 [ RUN      ] DiskTest.DropsDamagedCheckpoint
-[       OK ] DiskTest.DropsDamagedCheckpoint (73 ms)
+[       OK ] DiskTest.DropsDamagedCheckpoint (60 ms)
 [ RUN      ] DiskTest.ReservesNamesAndRejectsSymlinks
-[       OK ] DiskTest.ReservesNamesAndRejectsSymlinks (49 ms)
+[       OK ] DiskTest.ReservesNamesAndRejectsSymlinks (40 ms)
 [ RUN      ] DiskTest.CompletesAfterPublicationBeforeDatabaseUpdate
-[       OK ] DiskTest.CompletesAfterPublicationBeforeDatabaseUpdate (64 ms)
-[----------] 4 tests from DiskTest (264 ms total)
+[       OK ] DiskTest.CompletesAfterPublicationBeforeDatabaseUpdate (56 ms)
+[ RUN      ] DiskTest.CanRetryAfterWholeFileMismatch
+[       OK ] DiskTest.CanRetryAfterWholeFileMismatch (67 ms)
+[ RUN      ] DiskTest.MismatchLeavesPublishedInodeUntouched
+[       OK ] DiskTest.MismatchLeavesPublishedInodeUntouched (39 ms)
+[ RUN      ] DiskTest.EnforcesReservationCapacityWithoutAllocatingPayloads
+[       OK ] DiskTest.EnforcesReservationCapacityWithoutAllocatingPayloads (71 ms)
+[----------] 7 tests from DiskTest (400 ms total)
 
 [----------] Global test environment tear-down
-[==========] 9 tests from 5 test suites ran. (270 ms total)
-[  PASSED  ] 9 tests.
+[==========] 12 tests from 5 test suites ran. (402 ms total)
+[  PASSED  ] 12 tests.
 <end of output>
-Test time =   0.28 sec
+Test time =   0.41 sec
 ----------------------------------------------------------
 Test Passed.
-"unit" end time: Dec 20 20:49 UTC
+"unit" end time: Dec 20 21:02 UTC
+"unit" time elapsed: 00:00:00
+----------------------------------------------------------
+
+2/3 Testing: unit
+2/3 Test: unit
+Command: "/work/build/unit_tests"
+Directory: /work/build
+"unit" start time: Dec 20 21:02 UTC
+Output:
+----------------------------------------------------------
+Running main() from ./googletest/src/gtest_main.cc
+[==========] Running 12 tests from 5 test suites.
+[----------] Global test environment set-up.
+[----------] 2 tests from Framing
+[ RUN      ] Framing.HeaderBigEndian
+[       OK ] Framing.HeaderBigEndian (0 ms)
+[ RUN      ] Framing.RejectsMalformedFrames
+[       OK ] Framing.RejectsMalformedFrames (0 ms)
+[----------] 2 tests from Framing (0 ms total)
+
+[----------] 1 test from Identity
+[ RUN      ] Identity.DigestAndMetadata
+[       OK ] Identity.DigestAndMetadata (1 ms)
+[----------] 1 test from Identity (2 ms total)
+
+[----------] 1 test from Checkpoint
+[ RUN      ] Checkpoint.FindsLargeAndDisjointGaps
+[       OK ] Checkpoint.FindsLargeAndDisjointGaps (0 ms)
+[----------] 1 test from Checkpoint (0 ms total)
+
+[----------] 1 test from Adaptive
+[ RUN      ] Adaptive.GrowsAndShrinks
+[       OK ] Adaptive.GrowsAndShrinks (0 ms)
+[----------] 1 test from Adaptive (0 ms total)
+
+[----------] 7 tests from DiskTest
+[ RUN      ] DiskTest.OutOfOrderDuplicateAndRestart
+[       OK ] DiskTest.OutOfOrderDuplicateAndRestart (62 ms)
+[ RUN      ] DiskTest.DropsDamagedCheckpoint
+[       OK ] DiskTest.DropsDamagedCheckpoint (57 ms)
+[ RUN      ] DiskTest.ReservesNamesAndRejectsSymlinks
+[       OK ] DiskTest.ReservesNamesAndRejectsSymlinks (38 ms)
+[ RUN      ] DiskTest.CompletesAfterPublicationBeforeDatabaseUpdate
+[       OK ] DiskTest.CompletesAfterPublicationBeforeDatabaseUpdate (54 ms)
+[ RUN      ] DiskTest.CanRetryAfterWholeFileMismatch
+[       OK ] DiskTest.CanRetryAfterWholeFileMismatch (62 ms)
+[ RUN      ] DiskTest.MismatchLeavesPublishedInodeUntouched
+[       OK ] DiskTest.MismatchLeavesPublishedInodeUntouched (36 ms)
+[ RUN      ] DiskTest.EnforcesReservationCapacityWithoutAllocatingPayloads
+[       OK ] DiskTest.EnforcesReservationCapacityWithoutAllocatingPayloads (69 ms)
+[----------] 7 tests from DiskTest (382 ms total)
+
+[----------] Global test environment tear-down
+[==========] 12 tests from 5 test suites ran. (384 ms total)
+[  PASSED  ] 12 tests.
+<end of output>
+Test time =   0.39 sec
+----------------------------------------------------------
+Test Passed.
+"unit" end time: Dec 20 21:02 UTC
+"unit" time elapsed: 00:00:00
+----------------------------------------------------------
+
+2/3 Testing: unit
+2/3 Test: unit
+Command: "/work/build/unit_tests"
+Directory: /work/build
+"unit" start time: Dec 20 21:02 UTC
+Output:
+----------------------------------------------------------
+Running main() from ./googletest/src/gtest_main.cc
+[==========] Running 12 tests from 5 test suites.
+[----------] Global test environment set-up.
+[----------] 2 tests from Framing
+[ RUN      ] Framing.HeaderBigEndian
+[       OK ] Framing.HeaderBigEndian (0 ms)
+[ RUN      ] Framing.RejectsMalformedFrames
+[       OK ] Framing.RejectsMalformedFrames (0 ms)
+[----------] 2 tests from Framing (0 ms total)
+
+[----------] 1 test from Identity
+[ RUN      ] Identity.DigestAndMetadata
+[       OK ] Identity.DigestAndMetadata (1 ms)
+[----------] 1 test from Identity (2 ms total)
+
+[----------] 1 test from Checkpoint
+[ RUN      ] Checkpoint.FindsLargeAndDisjointGaps
+[       OK ] Checkpoint.FindsLargeAndDisjointGaps (0 ms)
+[----------] 1 test from Checkpoint (0 ms total)
+
+[----------] 1 test from Adaptive
+[ RUN      ] Adaptive.GrowsAndShrinks
+[       OK ] Adaptive.GrowsAndShrinks (0 ms)
+[----------] 1 test from Adaptive (0 ms total)
+
+[----------] 7 tests from DiskTest
+[ RUN      ] DiskTest.OutOfOrderDuplicateAndRestart
+[       OK ] DiskTest.OutOfOrderDuplicateAndRestart (65 ms)
+[ RUN      ] DiskTest.DropsDamagedCheckpoint
+[       OK ] DiskTest.DropsDamagedCheckpoint (57 ms)
+[ RUN      ] DiskTest.ReservesNamesAndRejectsSymlinks
+[       OK ] DiskTest.ReservesNamesAndRejectsSymlinks (37 ms)
+[ RUN      ] DiskTest.CompletesAfterPublicationBeforeDatabaseUpdate
+[       OK ] DiskTest.CompletesAfterPublicationBeforeDatabaseUpdate (53 ms)
+[ RUN      ] DiskTest.CanRetryAfterWholeFileMismatch
+[       OK ] DiskTest.CanRetryAfterWholeFileMismatch (62 ms)
+[ RUN      ] DiskTest.MismatchLeavesPublishedInodeUntouched
+[       OK ] DiskTest.MismatchLeavesPublishedInodeUntouched (38 ms)
+[ RUN      ] DiskTest.EnforcesReservationCapacityWithoutAllocatingPayloads
+[       OK ] DiskTest.EnforcesReservationCapacityWithoutAllocatingPayloads (75 ms)
+[----------] 7 tests from DiskTest (390 ms total)
+
+[----------] Global test environment tear-down
+[==========] 12 tests from 5 test suites ran. (393 ms total)
+[  PASSED  ] 12 tests.
+<end of output>
+Test time =   0.40 sec
+----------------------------------------------------------
+Test Passed.
+"unit" end time: Dec 20 21:02 UTC
 "unit" time elapsed: 00:00:00
 ----------------------------------------------------------
 
@@ -74,27 +232,93 @@ Test Passed.
 3/3 Test: integration
 Command: "/usr/bin/python3" "/work/tests/integration.py" "/work/build"
 Directory: /work/build
-"integration" start time: Dec 20 20:49 UTC
+"integration" start time: Dec 20 21:02 UTC
 Output:
 ----------------------------------------------------------
 test_bounded_queue_timeout_and_graceful_shutdown (__main__.RelayTest.test_bounded_queue_timeout_and_graceful_shutdown) ... ok
 test_client_death_and_same_transfer_admission (__main__.RelayTest.test_client_death_and_same_transfer_admission) ... ok
 test_commit_before_lost_ack (__main__.RelayTest.test_commit_before_lost_ack) ... ok
 test_concurrent_binary_empty_and_repeat (__main__.RelayTest.test_concurrent_binary_empty_and_repeat) ... ok
+test_cpp_client_rejects_server_from_unrelated_ca (__main__.RelayTest.test_cpp_client_rejects_server_from_unrelated_ca) ... ok
 test_disconnect_mid_frame_and_server_restart (__main__.RelayTest.test_disconnect_mid_frame_and_server_restart) ... ok
 test_fragmented_out_of_order_and_duplicates (__main__.RelayTest.test_fragmented_out_of_order_and_duplicates) ... ok
 test_invalid_input_and_authentication (__main__.RelayTest.test_invalid_input_and_authentication) ... ok
+test_maximum_chunk_with_slow_tls_reader (__main__.RelayTest.test_maximum_chunk_with_slow_tls_reader) ... ok
+test_partial_frame_uses_one_deadline (__main__.RelayTest.test_partial_frame_uses_one_deadline) ... ok
+test_whole_file_mismatch_can_be_retried_after_restart (__main__.RelayTest.test_whole_file_mismatch_can_be_retried_after_restart) ... ok
 
 ----------------------------------------------------------------------
-Ran 7 tests in 2.941s
+Ran 11 tests in 4.319s
 
 OK
 <end of output>
-Test time =   3.15 sec
+Test time =   4.49 sec
 ----------------------------------------------------------
 Test Passed.
-"integration" end time: Dec 20 20:49 UTC
-"integration" time elapsed: 00:00:03
+"integration" end time: Dec 20 21:02 UTC
+"integration" time elapsed: 00:00:04
 ----------------------------------------------------------
 
-End testing: Dec 20 20:49 UTC
+3/3 Testing: integration
+3/3 Test: integration
+Command: "/usr/bin/python3" "/work/tests/integration.py" "/work/build"
+Directory: /work/build
+"integration" start time: Dec 20 21:02 UTC
+Output:
+----------------------------------------------------------
+test_bounded_queue_timeout_and_graceful_shutdown (__main__.RelayTest.test_bounded_queue_timeout_and_graceful_shutdown) ... ok
+test_client_death_and_same_transfer_admission (__main__.RelayTest.test_client_death_and_same_transfer_admission) ... ok
+test_commit_before_lost_ack (__main__.RelayTest.test_commit_before_lost_ack) ... ok
+test_concurrent_binary_empty_and_repeat (__main__.RelayTest.test_concurrent_binary_empty_and_repeat) ... ok
+test_cpp_client_rejects_server_from_unrelated_ca (__main__.RelayTest.test_cpp_client_rejects_server_from_unrelated_ca) ... ok
+test_disconnect_mid_frame_and_server_restart (__main__.RelayTest.test_disconnect_mid_frame_and_server_restart) ... ok
+test_fragmented_out_of_order_and_duplicates (__main__.RelayTest.test_fragmented_out_of_order_and_duplicates) ... ok
+test_invalid_input_and_authentication (__main__.RelayTest.test_invalid_input_and_authentication) ... ok
+test_maximum_chunk_with_slow_tls_reader (__main__.RelayTest.test_maximum_chunk_with_slow_tls_reader) ... ok
+test_partial_frame_uses_one_deadline (__main__.RelayTest.test_partial_frame_uses_one_deadline) ... ok
+test_whole_file_mismatch_can_be_retried_after_restart (__main__.RelayTest.test_whole_file_mismatch_can_be_retried_after_restart) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 4.518s
+
+OK
+<end of output>
+Test time =   4.68 sec
+----------------------------------------------------------
+Test Passed.
+"integration" end time: Dec 20 21:02 UTC
+"integration" time elapsed: 00:00:04
+----------------------------------------------------------
+
+3/3 Testing: integration
+3/3 Test: integration
+Command: "/usr/bin/python3" "/work/tests/integration.py" "/work/build"
+Directory: /work/build
+"integration" start time: Dec 20 21:02 UTC
+Output:
+----------------------------------------------------------
+test_bounded_queue_timeout_and_graceful_shutdown (__main__.RelayTest.test_bounded_queue_timeout_and_graceful_shutdown) ... ok
+test_client_death_and_same_transfer_admission (__main__.RelayTest.test_client_death_and_same_transfer_admission) ... ok
+test_commit_before_lost_ack (__main__.RelayTest.test_commit_before_lost_ack) ... ok
+test_concurrent_binary_empty_and_repeat (__main__.RelayTest.test_concurrent_binary_empty_and_repeat) ... ok
+test_cpp_client_rejects_server_from_unrelated_ca (__main__.RelayTest.test_cpp_client_rejects_server_from_unrelated_ca) ... ok
+test_disconnect_mid_frame_and_server_restart (__main__.RelayTest.test_disconnect_mid_frame_and_server_restart) ... ok
+test_fragmented_out_of_order_and_duplicates (__main__.RelayTest.test_fragmented_out_of_order_and_duplicates) ... ok
+test_invalid_input_and_authentication (__main__.RelayTest.test_invalid_input_and_authentication) ... ok
+test_maximum_chunk_with_slow_tls_reader (__main__.RelayTest.test_maximum_chunk_with_slow_tls_reader) ... ok
+test_partial_frame_uses_one_deadline (__main__.RelayTest.test_partial_frame_uses_one_deadline) ... ok
+test_whole_file_mismatch_can_be_retried_after_restart (__main__.RelayTest.test_whole_file_mismatch_can_be_retried_after_restart) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 4.341s
+
+OK
+<end of output>
+Test time =   4.50 sec
+----------------------------------------------------------
+Test Passed.
+"integration" end time: Dec 20 21:02 UTC
+"integration" time elapsed: 00:00:04
+----------------------------------------------------------
+
+End testing: Dec 20 21:02 UTC

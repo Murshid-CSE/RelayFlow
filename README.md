@@ -57,6 +57,7 @@ docker run --rm --network none relayflow
 | Inspect persisted state and understand crash windows | [Database schema and durability](docs/STORAGE.md) |
 | Reproduce the measurements | [Benchmark methodology and results](benchmarks/README.md) |
 | Verify correctness | [Test and verification evidence](docs/VERIFICATION.md) |
+| Review the hardening changes and prepare an interview explanation | [Release audit](docs/AUDIT.md) |
 | Practice with Wireshark, GDB and sanitizers | [Lab exercises](docs/LABS.md) |
 | Walk through the project in five minutes | [Demonstration and resume notes](docs/DEMO.md) |
 | Learn the code from sockets to SQLite | [File and function study guide](docs/STUDY.md) |

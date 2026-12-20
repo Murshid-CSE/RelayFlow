@@ -45,7 +45,9 @@ public:
     }
     uint64_t integer(int i) const { return sqlite3_column_int64(statement_, i); }
     std::string text(int i) const {
-        return reinterpret_cast<const char*>(sqlite3_column_text(statement_, i));
+        const auto* value = sqlite3_column_text(statement_, i);
+        if (!value) throw Error("checkpoint database returned a missing value");
+        return reinterpret_cast<const char*>(value);
     }
 private:
     sqlite3* db_;
@@ -120,9 +122,13 @@ struct Store::Impl {
         db.reset(raw);
         if (!raw) throw Error("could not allocate checkpoint database");
         require_sql(result, raw);
+        {
+            Statement mode(raw, "PRAGMA journal_mode=WAL");
+            if (!mode.next() || mode.text(0) != "wal")
+                throw Error("checkpoint database could not enable WAL mode");
+        }
         execute(raw, R"SQL(
             PRAGMA foreign_keys=ON;
-            PRAGMA journal_mode=WAL;
             PRAGMA synchronous=FULL;
             CREATE TABLE IF NOT EXISTS transfers(
                 id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE,
@@ -174,6 +180,12 @@ struct Store::Impl {
         if (static_cast<uint64_t>(file_status(fd.get()).st_size) != meta.size ||
             hash_file(fd.get(), meta.size) != meta.hash)
             throw Error("completed file has changed");
+    }
+    void require_unpublished(const Meta& meta, const char* message) const {
+        struct stat output{};
+        if (fstatat(root.get(), meta.name.c_str(), &output, AT_SYMLINK_NOFOLLOW) == 0)
+            throw Error(message);
+        if (errno != ENOENT) require_system(-1, "check destination before recovery");
     }
     void clean_stage(const std::string& id) const {
         if (unlinkat(state.get(), (id + ".part").c_str(), 0) < 0 && errno != ENOENT)
@@ -227,10 +239,7 @@ std::vector<Range> Store::begin(const Meta& meta) {
                 verified.push_back(record.range);
             else {
                 // If publication already started, recovery must preserve the visible file.
-                struct stat published{};
-                if (fstatat(impl_->root.get(), meta.name.c_str(), &published, AT_SYMLINK_NOFOLLOW) == 0)
-                    throw Error("published file failed checkpoint verification");
-                if (errno != ENOENT) require_system(-1, "check destination before recovery");
+                impl_->require_unpublished(meta, "published file failed checkpoint verification");
                 Statement remove(db, "DELETE FROM chunks WHERE id=? AND offset=?");
                 remove.bind(1, id);
                 remove.bind(2, offset);
@@ -291,8 +300,17 @@ void Store::finish(const Meta& meta) {
     const auto staging_name = id + ".part";
     const auto fd = impl_->stage(id, false);
     const auto info = file_status(fd.get());
-    if (static_cast<uint64_t>(info.st_size) != meta.size || hash_file(fd.get(), meta.size) != meta.hash)
-        throw Error("whole-file hash mismatch");
+    if (static_cast<uint64_t>(info.st_size) != meta.size || hash_file(fd.get(), meta.size) != meta.hash) {
+        impl_->require_unpublished(meta, "whole-file hash mismatch for a visible output file");
+        // Individual digests can all match while the assembled file is wrong.
+        // If a crash interrupts the reset, BEGIN rechecks every surviving row.
+        require_system(ftruncate(fd.get(), 0), "reset invalid staged file");
+        require_system(fdatasync(fd.get()), "sync reset staged file");
+        Statement reset(impl_->db.get(), "DELETE FROM chunks WHERE id=?");
+        reset.bind(1, id);
+        reset.next();
+        throw Error("whole-file hash mismatch. Checkpoints cleared. Rerun with the original contents.");
+    }
     require_system(fdatasync(fd.get()), "sync completed contents");
     if (linkat(impl_->state.get(), staging_name.c_str(), impl_->root.get(), meta.name.c_str(), 0) < 0) {
         if (errno != EEXIST) require_system(-1, "publish file");

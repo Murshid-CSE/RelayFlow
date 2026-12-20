@@ -21,8 +21,11 @@ void check_time(Clock::time_point deadline) {
 void wait_socket(int fd, short events, Clock::time_point deadline) {
     pollfd descriptor{fd, events, 0};
     for (;;) {
-        check_time(deadline);
-        const auto duration = ceil<milliseconds>(deadline - Clock::now());
+        // A negative poll timeout waits forever. Derive both the expiration
+        // check and the timeout argument from the same clock reading.
+        const auto remaining = deadline - Clock::now();
+        if (remaining <= Clock::duration::zero()) throw Transient("network deadline exceeded");
+        const auto duration = ceil<milliseconds>(remaining);
         const int result = poll(&descriptor, 1, static_cast<int>(duration.count()));
         if (result > 0) return; // Let connect or OpenSSL interpret errors and EOF.
         if (result == 0) throw Transient("network deadline exceeded");
@@ -59,6 +62,7 @@ TlsContext tls_context(const Options& options, bool server) {
               "could not load local private key");
     check_tls(SSL_CTX_check_private_key(context.get()), "certificate and private key do not match");
     SSL_CTX_set_verify(context.get(), SSL_VERIFY_PEER | SSL_VERIFY_FAIL_IF_NO_PEER_CERT, nullptr);
+    SSL_CTX_set_mode(context.get(), SSL_MODE_ENABLE_PARTIAL_WRITE);
     SSL_CTX_set_session_cache_mode(context.get(), SSL_SESS_CACHE_OFF);
     SSL_CTX_set_num_tickets(context.get(), 0);
     return context;

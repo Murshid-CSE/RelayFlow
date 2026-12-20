@@ -46,7 +46,7 @@ The client emits newline-delimited JSON progress and errors on stderr and one co
 | Lock on checkpoint directory | Stop the other RelayFlow process using this output root. The lock releases automatically on process exit. |
 | Name reserved or destination exists | Use the original bytes for resumed uploads. To send changed content, choose a new basename or a fresh output directory. |
 | Slow receiver or worker queue full | Brief stalls can recover through backoff. Check server logs and adjust concurrency, queue and deadlines for your lab. |
-| Whole-file hash mismatch | The source may have changed during upload or a trusted fixture gave incompatible metadata. Start with a fresh name and hold the source stable. |
+| Whole-file hash mismatch | Confirm the source is stable. If the server cleared unpublished checkpoints, rerun with the original name and contents. If the error reports a visible output file, inspect the existing file and keep it intact. Use a fresh name for changed source contents. |
 | Disk full | Keep the output root intact, free space on the filesystem, and rerun the client. The server only advertises committed, verified ranges. |
 | Want a clean experiment | Create a new input, output, and certificate directory. Retain any output you want to keep before removing a lab. |
 
