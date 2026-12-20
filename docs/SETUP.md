@@ -25,13 +25,15 @@ dd if=/dev/urandom of=.lab/in/test.bin bs=1M count=8 status=none
 In another terminal, run the client.
 
 ```bash
-./build/relay-client --root .lab/in --certs .lab/certs --port 9443 --file test.bin --chunk 65536 --pause-ms 30
+./build/relay-client --root .lab/in --certs .lab/certs --port 9443 --file test.bin --chunk 65536 --window 4
 cmp .lab/in/test.bin .lab/out/test.bin
 ```
 
 For recovery, interrupt the client once a progress event appears. Rerun the same command. Use the same input contents and basename. The next `resume` event reports verified bytes. To test server restart, use the automated demo and observe that the output stays absent until publication.
 
 The client emits newline-delimited JSON progress and errors on stderr and one completion object on stdout. The progress fields `verified`, `remaining`, `chunk` and `speed_Bps` report total verified bytes, remaining bytes, current chunk size and average bytes acknowledged per second in this invocation. Use `--help` on either binary for options. The timeout applies per handshake and per frame. Retry count defaults to four retries after the initial attempt.
+
+`--window 1` is the default. Larger values up to 8 let DATA fill a bounded window before each ACK. The `queued` and `progress` events show the outstanding chunk and payload counts. Completion reports their peaks across the invocation. Use a fresh output directory for each throughput trial so a prior checkpoint does not change the amount sent.
 
 ## Troubleshooting
 

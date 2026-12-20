@@ -21,6 +21,9 @@ class DemoRunnerTests(unittest.TestCase):
     def test_reject_unknown_scenario(self):
         with self.assertRaises(RunnerError):
             Runner(BIN_DIR, BIN_DIR).run("arbitrary-path")
+        for value in (True, "4", 3, 9):
+            with self.subTest(window=value), self.assertRaises(RunnerError):
+                Runner(BIN_DIR, BIN_DIR).run("standard", value)
 
     def test_all_scenarios(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -33,20 +36,32 @@ class DemoRunnerTests(unittest.TestCase):
             digests = set()
             for name in SCENARIOS:
                 with self.subTest(scenario=name):
-                    result = runner.run(name)
+                    window = 4
+                    result = runner.run(name, window)
                     self.assertEqual(result["scenario"], name)
+                    self.assertEqual(result["window"], window)
                     self.assertEqual(result["size_bytes"], PAYLOAD_BYTES)
-                    self.assertEqual(result["sent_bytes"], PAYLOAD_BYTES)
+                    self.assertGreater(result["peak_in_flight_chunks"], 0)
+                    self.assertLessEqual(result["peak_in_flight_chunks"], window)
+                    self.assertGreater(result["peak_in_flight_bytes"], 0)
                     self.assertGreater(result["elapsed_ms"], 0)
                     self.assertIsNotNone(re.fullmatch(r"[a-f0-9]{64}", result["sha256"]))
                     self.assertEqual(result["events"][-1]["stage"], "verified")
                     digests.add(result["sha256"])
                     if name == "restart":
+                        self.assertEqual(result["in_flight_at_crash_chunks"], window)
+                        self.assertEqual(result["peak_in_flight_chunks"], window)
+                        self.assertGreater(result["resubmitted_bytes"], 0)
+                        self.assertGreater(result["checkpoint_bytes_before_crash"], 0)
+                        self.assertEqual(
+                            result["sent_bytes"], PAYLOAD_BYTES + result["resubmitted_bytes"],
+                        )
                         self.assertGreater(result["verified_before_resume"], 0)
                         self.assertEqual(
                             result["verified_before_resume"] + result["sent_after_resume"], PAYLOAD_BYTES,
                         )
                     else:
+                        self.assertEqual(result["sent_bytes"], PAYLOAD_BYTES)
                         self.assertIsNone(result["verified_before_resume"])
                         self.assertIsNone(result["sent_after_resume"])
             self.assertEqual(len(digests), 1)

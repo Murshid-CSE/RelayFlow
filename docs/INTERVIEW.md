@@ -298,9 +298,9 @@ Yes. Payload offered before an interrupted write may be counted again after reco
 
 ## Performance and experiments
 
-**71. Why leave the transfer protocol stop-and-wait?**
+**71. What sets the size of RelayFlow's sending window?**
 
-One in-flight chunk limits memory and simplifies error recovery. The sender pays the ACK latency for every chunk.
+The client accepts a window of 1–8 chunks and limits unacknowledged payload to 4 MiB. Window 1 is the baseline. Wider windows allow chunks to move while earlier durable ACKs are on the way back.
 
 **72. How does the adaptive controller react to two fast ACKs?**
 
@@ -382,9 +382,9 @@ It lets shell tools parse a single result while progress and diagnostics remain 
 
 ## Design extensions and placement viva
 
-**91. What would pipelining add?**
+**91. Why did pipelining leave the v1 wire format unchanged?**
 
-A bounded window of in-flight chunks can amortize RTT, but the sender needs ACK tracking, memory limits and reconnect reconciliation.
+The receiver already identifies each ACK by its offset and length. The 1.1 client keeps an ordered queue and matches each ACK to its head. After a disconnect it uses STATE to decide what to resubmit.
 
 **92. How could the store reduce contention between clients?**
 

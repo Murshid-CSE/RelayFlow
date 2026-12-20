@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Run RelayFlow against a synthetic file and inspect how verified TCP transfer checkpoints survive a server restart.">
+  <meta name="description" content="Choose a bounded transfer window and see how RelayFlow's TCP checkpoints survive a server restart.">
   <meta name="theme-color" content="#10171c">
   <title>RelayFlow · Network transfer demo</title>
   <link rel="stylesheet" href="/style.css">
@@ -29,9 +29,9 @@
 
   <main class="container" id="lab">
     <section class="intro" aria-labelledby="page-title">
-      <p class="eyebrow"><span></span> Interactive network lab</p>
+      <p class="eyebrow"><span></span> RelayFlow 1.1 · Interactive network lab</p>
       <h1 id="page-title">Interrupt a transfer.<br><em>Watch it recover.</em></h1>
-      <p class="intro-text">Run the C++ engine on a synthetic file. Restart the server mid-transfer and see how verified checkpoints save the work already done.</p>
+      <p class="intro-text">Choose a transfer window for the C++ engine. Restart the server mid-transfer to see which bytes it can recover from disk.</p>
     </section>
 
     <div class="workspace">
@@ -62,6 +62,16 @@
               </span>
             </label>
           </fieldset>
+          <fieldset class="window-control" id="windows" aria-describedby="window-help">
+            <legend>Transfer window</legend>
+            <div class="window-options">
+              <label class="window-option"><input type="radio" name="window" value="1"><span>1</span></label>
+              <label class="window-option"><input type="radio" name="window" value="2"><span>2</span></label>
+              <label class="window-option"><input type="radio" name="window" value="4" checked><span>4</span></label>
+              <label class="window-option"><input type="radio" name="window" value="8"><span>8</span></label>
+            </div>
+            <p id="window-help">Maximum chunks waiting for a durable ACK.</p>
+          </fieldset>
           <button id="run" class="primary-button" type="submit" disabled>
             <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m7 4 9 6-9 6V4Z"/></svg>
             <span id="run-label">Run demo</span>
@@ -81,13 +91,14 @@
         <div class="report-header">
           <div>
             <h2 id="report-title">Transfer report</h2>
-            <p id="report-caption">Server restart</p>
+            <p id="report-caption">Server restart · Window 4</p>
           </div>
           <span class="status" id="state" data-state="ready"><span></span><span id="state-label">Ready</span></span>
         </div>
         <dl class="metrics" aria-label="Transfer measurements">
           <div><dt>File size</dt><dd id="size">—</dd><small id="size-exact" hidden></small></div>
-          <div><dt>Bytes sent</dt><dd id="sent">—</dd><small id="sent-exact" hidden></small></div>
+          <div><dt>Total payload sent</dt><dd id="sent">—</dd><small id="sent-exact" hidden></small></div>
+          <div><dt>Peak in flight</dt><dd id="peak">—</dd><small id="peak-exact" hidden></small></div>
           <div><dt>Elapsed time</dt><dd id="elapsed">—</dd><small id="elapsed-exact" hidden></small></div>
         </dl>
         <p class="sr-only" id="announcement" role="status" aria-live="polite"></p>
@@ -114,6 +125,10 @@
               <div><dt><span></span> Verified before resume</dt><dd id="verified"></dd></div>
               <div><dt><span></span> Sent after resume</dt><dd id="after"></dd></div>
             </dl>
+            <dl class="recovery-legend flight-evidence">
+              <div><dt>Awaiting ACK at crash</dt><dd id="crash-flight"></dd></div>
+              <div><dt>Payload submitted again</dt><dd id="resubmitted"></dd></div>
+            </dl>
           </section>
           <section class="timeline-section" aria-labelledby="timeline-title">
             <h3 id="timeline-title">Transfer timeline</h3>
@@ -133,7 +148,10 @@
 
   <footer class="container site-footer">
     <p>RelayFlow · C++17 · TCP over mutual TLS · SQLite checkpoints</p>
-    <a href="https://github.com/Murshid-CSE/RelayFlow/blob/main/README.md">Setup and documentation</a>
+    <nav aria-label="RelayFlow documentation">
+      <a href="https://github.com/Murshid-CSE/RelayFlow/blob/main/benchmarks/PIPELINING.md">Pipelining benchmarks</a>
+      <a href="https://github.com/Murshid-CSE/RelayFlow/blob/main/README.md">Setup and documentation</a>
+    </nav>
   </footer>
 </body>
 </html>

@@ -27,21 +27,25 @@ function exactMetric(id, shortValue, exactValue) {
   exact.hidden = !exactValue;
 }
 
-function prepare(scenario) {
-  get("report-caption").textContent = labels[scenario];
+function prepare(scenario, window) {
+  get("report-caption").textContent = labels[scenario] + " · Window " + window;
   get("error").hidden = true;
   get("results").hidden = true;
   get("empty").hidden = false;
   delete get("empty").dataset.running;
   get("empty-title").textContent = "Ready for a run";
   get("empty-text").textContent = "Run the demo to see real transfer measurements, checkpoint activity, and file verification.";
-  for (const id of ["size", "sent", "elapsed"]) exactMetric(id, "—", "");
+  for (const id of ["size", "sent", "peak", "elapsed"]) exactMetric(id, "—", "");
 }
 
-function validResult(data, scenario) {
+function validResult(data, scenario, window) {
   const count = (value) => Number.isSafeInteger(value) && value >= 0;
-  const fieldsValid = data && data.scenario === scenario &&
+  const fieldsValid = data && data.scenario === scenario && data.window === window &&
     count(data.size_bytes) && data.size_bytes > 0 && count(data.sent_bytes) &&
+    count(data.peak_in_flight_chunks) && data.peak_in_flight_chunks > 0 &&
+    data.peak_in_flight_chunks <= window &&
+    count(data.peak_in_flight_bytes) && data.peak_in_flight_bytes > 0 &&
+    count(data.resubmitted_bytes) && data.sent_bytes === data.size_bytes + data.resubmitted_bytes &&
     Number.isFinite(data.elapsed_ms) && data.elapsed_ms >= 0 &&
     typeof data.sha256 === "string" && /^[a-f0-9]{64}$/i.test(data.sha256) &&
     Array.isArray(data.events) && data.events.length &&
@@ -51,10 +55,15 @@ function validResult(data, scenario) {
   if (scenario !== "restart") return true;
   return count(data.verified_before_resume) && count(data.sent_after_resume) &&
     data.verified_before_resume > 0 && data.sent_after_resume > 0 &&
+    data.in_flight_at_crash_chunks === window &&
+    count(data.in_flight_at_crash_bytes) && data.in_flight_at_crash_bytes > 0 &&
+    data.in_flight_at_crash_bytes <= data.peak_in_flight_bytes &&
     data.verified_before_resume + data.sent_after_resume === data.size_bytes;
 }
 
 function showResult(data) {
+  const chunks = data.peak_in_flight_chunks;
+  exactMetric("peak", chunks + (chunks === 1 ? " chunk" : " chunks"), "Peak payload " + bytes(data.peak_in_flight_bytes));
   exactMetric("size", bytes(data.size_bytes), `${formatter.format(data.size_bytes)} bytes`);
   exactMetric("sent", bytes(data.sent_bytes), `${formatter.format(data.sent_bytes)} bytes`);
   const milliseconds = formatter.format(data.elapsed_ms);
@@ -66,6 +75,9 @@ function showResult(data) {
   get("recovery").hidden = !recovered;
   if (recovered) {
     const saved = data.verified_before_resume;
+    get("crash-flight").textContent = data.in_flight_at_crash_chunks +
+      (data.in_flight_at_crash_chunks === 1 ? " chunk · " : " chunks · ") + bytes(data.in_flight_at_crash_bytes);
+    get("resubmitted").textContent = bytes(data.resubmitted_bytes);
     get("recovery-bar").max = data.size_bytes;
     get("recovery-bar").value = saved;
     get("saved-percent").textContent = `${formatter.format(100 * saved / data.size_bytes)}% already verified`;
@@ -95,11 +107,15 @@ function showResult(data) {
 }
 
 function selection() {
-  return form.querySelector('input[name="scenario"]:checked').value;
+  return {
+    scenario: form.querySelector('input[name="scenario"]:checked').value,
+    window: Number(form.querySelector('input[name="window"]:checked').value),
+  };
 }
 
 form.addEventListener("change", () => {
-  prepare(selection());
+  const { scenario, window } = selection();
+  prepare(scenario, window);
   state("ready", "Ready");
 });
 
@@ -107,9 +123,10 @@ form.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (get("run").disabled) return;
 
-  const scenario = selection();
-  prepare(scenario);
+  const { scenario, window } = selection();
+  prepare(scenario, window);
   get("scenarios").disabled = true;
+  get("windows").disabled = true;
   get("run").disabled = true;
   get("run-label").textContent = "Running…";
   get("empty").dataset.running = "true";
@@ -130,7 +147,7 @@ form.addEventListener("submit", async (event) => {
     const response = await fetch("/api/run", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ scenario }),
+      body: JSON.stringify({ scenario, window }),
       signal: controller.signal,
       cache: "no-store",
       credentials: "omit",
@@ -141,7 +158,7 @@ form.addEventListener("submit", async (event) => {
         : "The demo server is temporarily unavailable. Try again in a moment.";
       throw new Error(data && typeof data.error === "string" ? data.error : fallback);
     }
-    if (!validResult(data, scenario)) {
+    if (!validResult(data, scenario, window)) {
       throw new Error("The server returned an incomplete report. Please try again.");
     }
     showResult(data);
@@ -158,6 +175,7 @@ form.addEventListener("submit", async (event) => {
     clearTimeout(coldStart);
     clearTimeout(deadline);
     get("scenarios").disabled = false;
+    get("windows").disabled = false;
     get("run").disabled = false;
     get("run-label").textContent = "Run demo";
   }

@@ -4,19 +4,22 @@ from __future__ import annotations
 
 import hashlib
 import json
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 import socket
+import sqlite3
 import subprocess
 import tempfile
 import time
 
 SCENARIOS = ("standard", "restart", "adaptive")
+WINDOWS = (1, 2, 4, 8)
 PAYLOAD_BYTES = 512 * 1024
 PAYLOAD_NAME = "synthetic.bin"
 CHUNK_BYTES = 64 * 1024
 ACK_DELAY_MS = 95
+CRASH_ACK_DELAY_MS = 5000
 RUN_TIMEOUT = 12.0
 
 
@@ -29,6 +32,15 @@ class Child:
     process: subprocess.Popen
     stdout: Path
     stderr: Path
+
+
+@dataclass(frozen=True)
+class CrashSample:
+    transfer_id: str
+    sent_bytes: int
+    in_flight_chunks: int
+    in_flight_bytes: int
+    checkpoint_bytes: int
 
 
 @contextmanager
@@ -54,16 +66,22 @@ def _records(path: Path) -> list[dict]:
     return [json.loads(line) for line in lines[:-1] if line]
 
 
-def _wait_for(child: Child, event: str, deadline: float) -> dict:
+def _wait_for(child: Child, event: str, deadline: float, predicate=lambda _row: True) -> dict:
+    def match():
+        return next(
+            (row for row in _records(child.stderr) if row.get("event") == event and predicate(row)),
+            None,
+        )
+
     while time.monotonic() < deadline:
-        match = next((row for row in _records(child.stderr) if row.get("event") == event), None)
-        if match is not None:
-            return match
+        record = match()
+        if record is not None:
+            return record
         if child.process.poll() is not None:
             # Read once more after poll confirms that the child closed its stream.
-            for row in _records(child.stderr):
-                if row.get("event") == event:
-                    return row
+            record = match()
+            if record is not None:
+                return record
             raise RunnerError(f"The engine exited before its {event} event.")
         time.sleep(min(0.02, max(0, deadline - time.monotonic())))
     raise RunnerError(f"The engine timed out waiting for its {event} event.")
@@ -84,6 +102,25 @@ def _port() -> int:
         return listener.getsockname()[1]
 
 
+def _wait_for_checkpoint(database: Path, transfer_id: str, deadline: float) -> int:
+    # Observe only committed SQLite rows while the server is withholding its first ACK.
+    with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True, timeout=0.1)) as ledger:
+        while time.monotonic() < deadline:
+            try:
+                saved, = ledger.execute(
+                    "SELECT COALESCE(SUM(length), 0) FROM chunks WHERE id = ?",
+                    (transfer_id,),
+                ).fetchone()
+            except sqlite3.OperationalError as error:
+                if error.sqlite_errorcode not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                    raise
+            else:
+                if saved > 0:
+                    return saved
+            time.sleep(min(0.02, max(0, deadline - time.monotonic())))
+    raise RunnerError("The interrupted transfer did not produce a durable checkpoint.")
+
+
 class Runner:
     """Wrap one loopback server and client pair per synthetic request."""
 
@@ -91,15 +128,17 @@ class Runner:
         self.bin_dir = Path(bin_dir).resolve()
         self.cert_dir = Path(cert_dir).resolve()
 
-    def run(self, scenario: str) -> dict:
+    def run(self, scenario: str, window: int = 1) -> dict:
         if scenario not in SCENARIOS:
             raise RunnerError("Unknown demo scenario.")
+        if type(window) is not int or window not in WINDOWS:
+            raise RunnerError("Unsupported demo window.")
         try:
             with tempfile.TemporaryDirectory(prefix="relayflow-web-") as directory:
-                return self._run(Path(directory), scenario)
+                return self._run(Path(directory), scenario, window)
         except subprocess.TimeoutExpired as error:
             raise RunnerError("The transfer did not finish in time.") from error
-        except (OSError, ValueError, KeyError, TypeError) as error:
+        except (OSError, ValueError, KeyError, TypeError, sqlite3.Error) as error:
             raise RunnerError("The engine could not produce a verified result.") from error
 
     def _args(self, role: str, root: Path, port: int) -> list[str]:
@@ -108,7 +147,7 @@ class Runner:
             "--certs", str(self.cert_dir), "--port", str(port), "--timeout-ms", "2500",
         ]
 
-    def _run(self, work: Path, scenario: str) -> dict:
+    def _run(self, work: Path, scenario: str, window: int) -> dict:
         source, target = work / "source", work / "target"
         source.mkdir()
         target.mkdir()
@@ -121,8 +160,10 @@ class Runner:
         deadline = start + RUN_TIMEOUT
 
         server_args = self._args("server", target, port) + ["--workers", "1", "--queue", "2"]
+        # Leave data after the initial window so even window 8 can show adaptation.
+        chunk = CHUNK_BYTES // 2 if scenario == "adaptive" else CHUNK_BYTES
         client_args = self._args("client", source, port) + [
-            "--file", PAYLOAD_NAME, "--retries", "0", "--chunk", str(CHUNK_BYTES),
+            "--file", PAYLOAD_NAME, "--retries", "0", "--chunk", str(chunk), "--window", str(window),
         ]
         events = [{
             "stage": "setup", "label": "Synthetic file prepared",
@@ -131,15 +172,17 @@ class Runner:
 
         verified_before_resume = None
         sent_after_resume = None
+        before = None
         if scenario == "restart":
-            before = self._interrupt(work, server_args, client_args, output_path, deadline)
+            before = self._interrupt(work, server_args, client_args, output_path, window, deadline)
             events.append({
-                "stage": "checkpoint", "label": "Durable checkpoint acknowledged",
-                "detail": f"The client received an ACK for {before['verified']:,} verified bytes.",
+                "stage": "checkpoint", "label": "Checkpoint committed before the first ACK",
+                "detail": f"SQLite reported {before.checkpoint_bytes:,} durable bytes before the server was stopped.",
             })
             events.append({
                 "stage": "interrupted", "label": "Server stopped during transfer",
-                "detail": "The server and interrupted client exited. The staging files and SQLite ledger stayed on disk.",
+                "detail": f"The client still awaited ACKs for {before.in_flight_chunks} "
+                          f"chunks ({before.in_flight_bytes:,} bytes). The staging files and SQLite ledger stayed on disk.",
             })
 
         if scenario == "adaptive":
@@ -161,13 +204,23 @@ class Runner:
         if result_hash != expected or report["sha256"] != expected:
             raise RunnerError("The end-to-end verification did not match.")
 
-        if scenario == "restart":
+        peak_chunks = report["peak_in_flight_chunks"]
+        peak_bytes = report["peak_in_flight_bytes"]
+        if (report["window"] != window or not 0 < peak_chunks <= window
+                or not 0 < peak_bytes <= len(payload)):
+            raise RunnerError("The engine reported an invalid transfer window.")
+
+        if before is not None:
             verified_before_resume = state["verified"]
             sent_after_resume = report["sent"]
-            if (verified_before_resume != before["verified"] or state["id"] != before["id"]
+            if (state["id"] != before.transfer_id
+                    or not before.checkpoint_bytes <= verified_before_resume <= before.sent_bytes
+                    or not 0 < verified_before_resume < len(payload)
                     or sent_after_resume != len(payload) - verified_before_resume):
                 raise RunnerError("The resumed transfer did not skip exactly the committed bytes.")
-            sent_bytes = before["sent"] + sent_after_resume
+            sent_bytes = before.sent_bytes + sent_after_resume
+            peak_chunks = max(peak_chunks, before.in_flight_chunks)
+            peak_bytes = max(peak_bytes, before.in_flight_bytes)
             events.append({
                 "stage": "resumed", "label": "Transfer resumed from SQLite",
                 "detail": f"The client skipped {verified_before_resume:,} verified bytes and sent {sent_after_resume:,} remaining bytes.",
@@ -199,21 +252,36 @@ class Runner:
             "scenario": scenario, "size_bytes": len(payload),
             "verified_before_resume": verified_before_resume, "sent_after_resume": sent_after_resume,
             "sent_bytes": sent_bytes, "elapsed_ms": round((time.monotonic() - start) * 1000),
+            "window": window, "peak_in_flight_chunks": peak_chunks, "peak_in_flight_bytes": peak_bytes,
+            "in_flight_at_crash_chunks": before.in_flight_chunks if before is not None else None,
+            "in_flight_at_crash_bytes": before.in_flight_bytes if before is not None else None,
+            "checkpoint_bytes_before_crash": before.checkpoint_bytes if before is not None else None,
+            "resubmitted_bytes": sent_bytes - len(payload),
             "sha256": result_hash, "events": events,
         }
 
     @staticmethod
     def _interrupt(work: Path, server_args: list[str], client_args: list[str],
-                   output_path: Path, deadline: float) -> dict:
+                   output_path: Path, window: int, deadline: float) -> CrashSample:
+        # The lab delay is applied after the durable write and before the ACK.
+        server_args = server_args + ["--delay-ms", str(CRASH_ACK_DELAY_MS)]
         with _child(work, "server-initial", server_args) as server:
             _wait_for(server, "ready", deadline)
-            # Leave plenty of time to observe the first ACK before the next chunk.
-            with _child(work, "client-initial", client_args + ["--pause-ms", "5000"]) as client:
-                row = _wait_for(client, "progress", deadline)
-                if not (0 < row["verified"] < PAYLOAD_BYTES and row["sent"] == row["verified"]):
-                    raise RunnerError("The first transfer did not reach a partial checkpoint.")
+            with _child(work, "client-initial", client_args) as client:
+                state = _wait_for(client, "resume", deadline)
+                row = _wait_for(
+                    client, "queued", deadline,
+                    lambda event: event.get("in_flight_chunks") == window,
+                )
+                if (state["verified"] != 0 or row["verified"] != 0
+                        or not 0 < row["sent"] <= PAYLOAD_BYTES or row["sent"] != row["in_flight_bytes"]):
+                    raise RunnerError("The first transfer did not fill its initial window.")
+                database = output_path.parent / ".relayflow" / "state.sqlite3"
+                saved = _wait_for_checkpoint(database, state["id"], deadline)
                 server.process.kill()
                 client.process.kill()
+            if any(record.get("event") == "progress" for record in _records(client.stderr)):
+                raise RunnerError("An ACK arrived before the planned interruption.")
         if output_path.exists():
             raise RunnerError("The interrupted transfer unexpectedly published a file.")
-        return row
+        return CrashSample(state["id"], row["sent"], row["in_flight_chunks"], row["in_flight_bytes"], saved)

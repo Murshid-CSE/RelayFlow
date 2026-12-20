@@ -1,4 +1,14 @@
-# RelayFlow 1.0.1 verification results
+# RelayFlow verification results
+
+## Version 1.1
+
+The Linux release and sanitizer builds passed the echo, 12 GoogleTest cases and 15 Python integration cases. The release suite passed twice. New cases cover a crash before the first durable ACK could be returned with four chunks outstanding, the 4 MiB cap with 1 MiB chunks, a sparse resume with a short final chunk, and empty transfers or invalid windows.
+
+Cross-version tests used the original verified 1.0.1 source archive. The 1.1 client reached a window of eight against the 1.0.1 server. The old client also transferred a file to the 1.1 server. Both tests matched the source byte for byte. The browser demo passed its HTTP smoke tests in isolated Docker with 0.1 CPU and 512 MiB of memory.
+
+[Release CTest log](evidence/pipeline-release-ctest.txt) · [Sanitizer CTest log](evidence/pipeline-sanitizer-ctest.txt) · [Window benchmark](../benchmarks/PIPELINING.md)
+
+## Version 1.0.1 baseline
 
 Verification ran in an Ubuntu 24.04 Linux container under Docker Desktop and WSL2. Commands used an isolated container network with loopback available and a cached Ubuntu toolchain. The normal and sanitizer builds treated compiler warnings as errors.
 

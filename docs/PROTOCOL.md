@@ -30,7 +30,13 @@ A zero-length FINISH has the header `52 4c 46 31 01 05 00 00 00 00 00 00`. The d
 
 The ID is SHA-256 over the exact BEGIN body. It is reproducible across runs. A changed name, size or hash produces a different ID. It provides identity, while the TLS certificate provides authorization. Names begin with an ASCII letter or digit. Remaining characters are letters, digits, dots, underscores or hyphens. A basename already reserved by different content is a conflict.
 
-A chunk begins on a 16 KiB boundary. Its length is a positive multiple of 16 KiB unless it ends at EOF. The size limit is 8 GiB. A zero-byte file goes directly from STATE to FINISH. Overlapping records are invalid. An exact duplicate with matching bytes is acknowledged again. The server accepts disjoint ranges in any order. The standard client sends missing ranges in ascending order, one chunk per ACK. Changing the chunk size between sessions is supported.
+A chunk begins on a 16 KiB boundary. Its length is a positive multiple of 16 KiB unless it ends at EOF. The size limit is 8 GiB. A zero-byte file goes directly from STATE to FINISH. Overlapping records are invalid. An exact duplicate with matching bytes is acknowledged again. The server accepts disjoint ranges in any order. RelayFlow sends missing ranges in ascending order. Changing the chunk size or window between sessions is supported.
+
+## Sending window
+
+RelayFlow 1.1 keeps the v1 wire format. A client can send several DATA frames before reading an ACK. The receiver still validates, syncs and commits each chunk in arrival order and returns its existing offset-and-length ACK. The client matches each ACK to the oldest pending range. It drains the queue before sending FINISH.
+
+`--window` limits pending chunks to 1–8 and defaults to 1. The client also limits outstanding payload to 4 MiB. This measures DATA payload awaiting a matched application ACK. It excludes frame headers, reusable read buffers, TLS overhead and kernel buffers. A reconnect discards the pending queue and sends only gaps from the new STATE, even if some of the prior ACKs never arrived.
 
 ## Recovery
 
@@ -45,14 +51,15 @@ sequenceDiagram
     S->>F: Verify saved chunks
     S-->>C: STATE
     C->>S: DATA at offset zero
+    C->>S: Next DATA when the window allows
     S->>F: Verify, write and sync
     S->>D: Commit verified range
     S--xC: ACK lost during disconnect
     C->>S: Reconnect, authenticate, repeat BEGIN
     S-->>C: STATE includes offset zero
-    loop Remaining gaps
-        C->>S: DATA
-        S-->>C: ACK after durable checkpoint
+    loop Until all missing ranges are acknowledged
+        C->>S: DATA when there is room in the window
+        S-->>C: ACK for the oldest pending range
     end
     C->>S: FINISH
     S->>F: Verify full hash and publish

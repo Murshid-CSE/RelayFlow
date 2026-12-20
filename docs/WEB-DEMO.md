@@ -1,8 +1,8 @@
 # RelayFlow browser demo
 
-The browser demo is an HTTP wrapper around the existing C++ client and server. Select a scenario to run a new synthetic transfer. The restart scenario stops a local RelayFlow server after a durable acknowledgement, starts another server against the same checkpoint directory, and reports how many verified bytes the next client skipped.
+The browser demo is an HTTP wrapper around the C++ client and server. Select a scenario and a window of 1, 2, 4 or 8 chunks to run a synthetic transfer. The restart scenario interrupts a transfer after SQLite commits its first chunk and before the pending ACK arrives. A replacement receiver opens the same checkpoint directory. The results show what was in flight, what survived, and what the client resubmitted.
 
-Each run uses generated data and temporary storage inside the service. The public API accepts the name of a preset scenario. All RelayFlow TCP connections stay on the service's loopback interface. There are no accounts, file uploads, or configurable remote transfer targets.
+Each run uses generated data and temporary storage inside the service. The public API accepts a preset scenario and window. All RelayFlow TCP connections stay on the service's loopback interface. There are no accounts, file uploads, or configurable remote transfer targets.
 
 ## Run locally in Docker
 
@@ -11,7 +11,7 @@ docker build -f Dockerfile.web -t relayflow-web .
 docker run --rm -p 127.0.0.1:10000:10000 relayflow-web
 ```
 
-Open [localhost on port 10000](http://127.0.0.1:10000). The original command-line build and tests are unchanged.
+Open [localhost on port 10000](http://127.0.0.1:10000).
 
 ## Validate the web demo
 

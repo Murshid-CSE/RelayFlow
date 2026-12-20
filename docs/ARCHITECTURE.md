@@ -6,7 +6,8 @@
 flowchart TB
     CLI[Client CLI] --> Source[Read-only source descriptor]
     CLI --> Sender[Session and retry loop]
-    Sender --> ClientTLS[OpenSSL channel]
+    Sender --> Window[Bounded pending ranges]
+    Window --> ClientTLS[OpenSSL channel]
     ClientTLS <-->|TCP on 127.0.0.1| ServerTLS[OpenSSL channel]
     Acceptor[Accept loop] --> Pool[Bounded waiting sockets]
     Pool --> ServerTLS
@@ -23,7 +24,7 @@ One session owns a transfer lease at a time. Storage operations use a single mut
 
 ## Transfer state
 
-A client computes its source hash and sends metadata. The server reserves the basename, returns sorted verified checkpoints and accepts disjoint byte ranges in any order. The client converts those ranges into the complement of missing spans, then uploads one chunk at a time. On reconnect it discards its in-memory progress as a source of truth and recalculates from STATE. The 16 KiB alignment rule lets an upload change chunk size without overwriting saved bytes.
+A client computes its source hash and sends metadata. The server reserves the basename, returns sorted verified checkpoints and accepts disjoint byte ranges in any order. The client converts those ranges into missing spans. It fills a queue with pending ranges until its chunk or payload limit is reached and reads an ACK to open a slot. Each queue entry holds a range and submission time. After a disconnect the next connection builds a new queue from STATE. The 16 KiB alignment rule lets an upload change chunk size without overwriting saved bytes.
 
 FINISH checks full coverage and the whole-file hash. SQLite and the filesystem participate in an ordered sequence with explicit restart handling. The published filename appears atomically through hard linking within the same filesystem.
 
@@ -31,12 +32,12 @@ FINISH checks full coverage and the whole-file hash. SQLite and the filesystem p
 
 | Design choice | Operational effect |
 |---|---|
-| One outstanding chunk | Keeps retry and application backpressure simple. Utilization can fall when RTT or sync delay is high. |
+| 1–8 outstanding chunks and a 4 MiB payload cap | A wider window overlaps ACK round trips. More submitted data can need retransmission after a disconnect. |
 | Durable ACK per chunk | Improves the recoverable checkpoint frequency. Increases sync overhead for small chunks. |
 | Range ledger | Records out-of-order verified bytes precisely. Snapshot cost grows with the number of ranges. STATE has a roughly 6 MiB cap. |
 | Whole-file hashes | Checks end-to-end identity. Costs a streaming source pass and a receiver pass. Resumes also verify checkpoint contents. |
 | Loopback mutual TLS | Supports authorized workstations and lab clients. All trusted client certs share the same namespace. Certificate rotation is manual. |
-| Stop-and-wait adaptation | Uses elapsed time through durable ACK, so it reacts to disk work and injected delays as well as transport. It has no bandwidth estimator or congestion controller. |
+| Adaptive chunk sizing | Uses elapsed time through durable ACK. Under pipelining this can also include waiting behind earlier chunks. The window limit stays fixed. |
 | Quotas and local ownership | Caps accepted logical file sizes and reservations. Filesystem free-space exhaustion can still occur. Operators manage expired or abandoned lab state. |
 
 The file transfer direction is client upload. The system has no directory synchronization, user accounts, downloads, multi-disk failover, or automatic garbage collection. Integrity and confidentiality rely on OpenSSL and its configured trust store. Root paths and their parent directories must be operator controlled. Trusted users must hold the source file stable for the duration of an upload.

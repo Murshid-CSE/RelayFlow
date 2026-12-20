@@ -49,7 +49,8 @@ def rss(pid):
         for line in Path(f"/proc/{pid}/status").read_text().splitlines():
             if line.startswith("VmRSS:"):
                 return int(line.split()[1])
-    except FileNotFoundError:
+    except (FileNotFoundError, ProcessLookupError):
+        # A child can exit before the status file opens or while procfs reads it.
         pass
     return 0
 

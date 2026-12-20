@@ -71,8 +71,12 @@ class LiveDemoTest(unittest.TestCase):
         with self.assertRaises(HTTPError) as missing:
             urlopen(self.base + "/demo/server.py", timeout=5)
         self.assertEqual(missing.exception.code, HTTPStatus.NOT_FOUND)
-        for value in ({"scenario": "unknown"}, {"scenario": []},
-                      {"scenario": "restart", "size": 100}, {"scenario": "x" * 200}):
+        for value in (
+            {"scenario": "unknown"}, {"scenario": []}, {"window": 4},
+            {"scenario": "restart", "size": 100}, {"scenario": "x" * 200},
+            {"scenario": "restart", "window": 3}, {"scenario": "restart", "window": True},
+            {"scenario": "restart", "window": 4.0}, {"scenario": "restart", "window": "4"},
+        ):
             with self.assertRaises(HTTPError) as invalid:
                 self.post(value)
             self.assertEqual(invalid.exception.code, HTTPStatus.BAD_REQUEST)
@@ -82,26 +86,41 @@ class LiveDemoTest(unittest.TestCase):
         self.assertEqual(cross_site.exception.code, HTTPStatus.FORBIDDEN)
 
     def test_three_real_transfers(self):
-        for i, scenario in enumerate(("standard", "restart", "adaptive")):
+        scenarios = (("standard", 1), ("restart", 4), ("adaptive", 8))
+        for i, (scenario, window) in enumerate(scenarios):
             if i:
                 time.sleep(2.1)
             with self.subTest(scenario=scenario):
-                result = self.post({"scenario": scenario})
+                payload = {"scenario": scenario}
+                if window != 1:
+                    payload["window"] = window
+                result = self.post(payload)
                 self.assertEqual(result["scenario"], scenario)
+                self.assertEqual(result["window"], window)
                 self.assertGreater(result["size_bytes"], 0)
                 self.assertLessEqual(result["size_bytes"], 1024 * 1024)
+                self.assertGreater(result["peak_in_flight_chunks"], 0)
+                self.assertLessEqual(result["peak_in_flight_chunks"], window)
+                self.assertGreater(result["peak_in_flight_bytes"], 0)
                 self.assertGreater(result["elapsed_ms"], 0)
                 self.assertRegex(result["sha256"], re.compile(r"^[0-9a-f]{64}$"))
                 self.assertTrue(result["events"])
                 if scenario == "restart":
+                    self.assertEqual(result["in_flight_at_crash_chunks"], 4)
+                    self.assertGreater(result["checkpoint_bytes_before_crash"], 0)
+                    self.assertGreater(result["resubmitted_bytes"], 0)
                     self.assertGreater(result["verified_before_resume"], 0)
                     self.assertGreater(result["sent_after_resume"], 0)
                     self.assertEqual(
                         result["verified_before_resume"] + result["sent_after_resume"],
                         result["size_bytes"],
                     )
+                    self.assertEqual(
+                        result["sent_bytes"], result["size_bytes"] + result["resubmitted_bytes"],
+                    )
                 else:
                     self.assertEqual(result["sent_bytes"], result["size_bytes"])
+                    self.assertEqual(result["resubmitted_bytes"], 0)
                     self.assertIsNone(result["verified_before_resume"])
                     self.assertIsNone(result["sent_after_resume"])
         with self.assertRaises(HTTPError) as limited:

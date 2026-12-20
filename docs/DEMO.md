@@ -8,14 +8,14 @@
 
 **2:45–3:30** Open the tests. Show incomplete-frame recovery, an ACK lost after SQLite commit, and an out-of-order checkpoint. Run `ctest --test-dir build --output-on-failure`.
 
-**3:30–4:20** Show the measured throughput chart and the restart rows. Describe CPU and RSS measurement and give a case where adaptive chunk sizing was slower. A single local run series cannot establish a universal ranking.
+**3:30–4:20** Show the [pipelining measurements](../benchmarks/PIPELINING.md) and the restart rows. Explain why added round-trip delay changes the value of a larger window. Give the limits of a local experiment with two trials per condition.
 
-**4:20–5:00** Discuss the stop-and-wait tradeoff and the single persistence lock. Describe how you would add a bounded flight window while keeping per-range ACKs durable.
+**4:20–5:00** Open the hosted demo and choose the restart scenario with a window of four. Compare the pending bytes at interruption, the durable checkpoint, and the bytes resubmitted after restart. Larger windows can improve throughput and can put more unverified data at risk of resubmission.
 
 ## Resume bullet options
 
 - Built RelayFlow, a C++17 TCP/TLS file transfer engine with SQLite checkpoint recovery, binary framing, and a bounded worker pool.
 - Implemented idempotent range writes and verified a 6 MiB transfer recovered from server termination while resending only missing bytes. Added regression coverage for whole-file mismatch recovery, TLS trust validation and frame deadlines.
-- Benchmarked fixed and adaptive chunk sizing across local delay, slow-read, and restart scenarios. Measured throughput, CPU time, sampled RSS, recovery time and payload sent after resume.
+- Benchmarked 1, 2, 4 and 8 chunk windows under direct loopback, added latency and forced server death. Measured throughput, CPU time, sampled RSS, recovery time and payload resubmitted after resume.
 
 Use the measured figures from the benchmark report when discussing a specific trial. Keep the environment and injected delay attached to any numbers you present.

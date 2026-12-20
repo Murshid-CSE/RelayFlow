@@ -50,7 +50,7 @@ docker run --rm --network none relayflow
 - Checkpoint recovery across disconnects and process restarts, including the case where a committed ACK never reaches the client.
 - Chunk and full-file SHA-256 through OpenSSL, mutual TLS 1.3, and basename-only file access in designated directories.
 - Concurrent sessions with a bounded queue, separate same-transfer admission, and graceful thread shutdown.
-- Stop-and-wait uploads, configurable fixed chunk sizes, and an experimental adaptive strategy that changes chunk size using application ACK latency.
+- Bounded pipelining with `--window 1` through `8` and a 4 MiB cap on unacknowledged payload. The default window of one preserves stop-and-wait. Fixed and adaptive chunk sizes work with either mode.
 - Independent wire fixtures, sanitizer builds, a reproducible failure demo, and measured Python experiments.
 
 ## Documentation
@@ -62,6 +62,7 @@ docker run --rm --network none relayflow
 | Implement an independent client | [Protocol specification and sequence diagram](docs/PROTOCOL.md) |
 | Inspect persisted state and understand crash windows | [Database schema and durability](docs/STORAGE.md) |
 | Reproduce the measurements | [Benchmark methodology and results](benchmarks/README.md) |
+| Compare windows 1, 2, 4 and 8 | [Pipelining benchmark and raw results](benchmarks/PIPELINING.md) |
 | Verify correctness | [Test and verification evidence](docs/VERIFICATION.md) |
 | Review the hardening changes and prepare an interview explanation | [Release audit](docs/AUDIT.md) |
 | Practice with Wireshark, GDB and sanitizers | [Lab exercises](docs/LABS.md) |

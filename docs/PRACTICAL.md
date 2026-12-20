@@ -31,4 +31,4 @@ Award full marks for behavior backed by independently checked results and a clea
 - Add a machine-readable local status command that opens a stopped server's SQLite database read-only. Preserve prepared bindings and reject a malformed transfer ID.
 - Implement a per-client total session duration and compare it with the current frame deadline. Exercise a client that maintains valid frame progress but exceeds the session deadline.
 - Write a randomized valid-range generator with a byte-map oracle. Compare the expected complement to `holes` without sharing implementation logic.
-- Design a new wire version for pipelined acknowledgements. Present the failure recovery, ordering and memory bounds before writing code.
+- Design a batched durable ACK extension. Present how it affects failure recovery, ordering and memory bounds before writing code.

@@ -61,7 +61,7 @@ The WAL, storage sync and file publication solve different problems. Work throug
 
 ## 7. Follow the client in `src/client.cpp`
 
-`main` validates options and returns a failing exit code on exceptions. `upload` validates the input path and hashes the source. It sends BEGIN, reads STATE, inverts saved ranges into gaps, loops on DATA and ACK, then sends FINISH and checks DONE. `expect` handles ERROR responses and lets `busy` use the retry path. `amount` formats numeric fields in the logs. A new connection gets a fresh state snapshot. `sent` counts payload offered to TLS, including data in a send interrupted before a complete frame reaches the server.
+`main` validates options and returns a failing exit code on exceptions. `upload` validates the input path and hashes the source. It sends BEGIN, reads STATE, inverts saved ranges into gaps, calls `send_missing`, then sends FINISH and checks DONE. `send_missing` tracks a cursor across gaps and an ordered queue of outstanding ranges. Each valid ACK frees one slot. `expect` handles ERROR responses and lets `busy` use the retry path. A new connection gets a fresh state snapshot and starts with an empty queue. `sent` counts payload offered to TLS, including data in a send interrupted before a complete frame reaches the server.
 
 For one local transfer, jot down `verified`, `sent` and `remaining` at the first ACK, after resume, and on completion. Explain why `sent` can be greater than or smaller than the original file size in a particular invocation.
 

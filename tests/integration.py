@@ -1,5 +1,6 @@
 """Drive actual loopback TCP/TLS and independently construct v1 wire fixtures."""
 import concurrent.futures
+from contextlib import closing
 import hashlib
 import json
 from pathlib import Path
@@ -19,6 +20,8 @@ BIN = Path(sys.argv.pop(1)).resolve()
 HEADER = struct.Struct("!4sBBHI")
 RANGE = struct.Struct("!QI")
 BLOCK = 16384
+MIB = 1024 * 1024
+FLIGHT_CAP = 4 * MIB
 
 
 def frame(kind, data=b""):
@@ -48,6 +51,12 @@ def begin(name, data):
 
 def chunk(offset, data):
     return struct.pack("!Q", offset) + hashlib.sha256(data).digest() + data
+
+
+def read_events(path):
+    # The writer may still be emitting its last JSON record.
+    complete_lines = path.read_bytes().split(b"\n")[:-1]
+    return [json.loads(line) for line in complete_lines if line.startswith(b"{")]
 
 
 class RelayTest(unittest.TestCase):
@@ -102,10 +111,13 @@ class RelayTest(unittest.TestCase):
             connection.close()
             raise
 
+    def client_command(self, name, *extra):
+        return [str(BIN / "relay-client"), "--root", str(self.source), "--certs", str(self.certs),
+                "--port", str(self.port), "--file", name, *extra]
+
     def client(self, name, *extra, ok=True):
         done = subprocess.run(
-            [str(BIN / "relay-client"), "--root", str(self.source), "--certs", str(self.certs),
-             "--port", str(self.port), "--file", name, *extra],
+            self.client_command(name, *extra),
             text=True, capture_output=True, timeout=30,
         )
         if ok:
@@ -180,18 +192,134 @@ class RelayTest(unittest.TestCase):
         self.assertEqual(self.client(name)["sent"], 1)
         self.assertEqual((self.output / name).read_bytes(), data)
 
+    def test_pipeline_recovers_in_same_process_after_lost_ack(self):
+        self.start("--delay-ms", "5000")
+        name = "pipeline-crash.bin"
+        data = bytes(range(256)) * (BLOCK // 256 * 16) + b"\x00\xff\x03"
+        (self.source / name).write_bytes(data)
+        trace = self.folder / "client.jsonl"
+        database = self.output / ".relayflow" / "state.sqlite3"
+        with trace.open("wb") as log:
+            client = subprocess.Popen(
+                self.client_command(name, "--chunk", str(BLOCK), "--window", "4", "--retries", "8"),
+                stdout=subprocess.PIPE, stderr=log, text=True,
+            )
+        try:
+            deadline = time.monotonic() + 8
+            with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True, timeout=0.2)) as db:
+                while time.monotonic() < deadline and client.poll() is None:
+                    events = read_events(trace)
+                    first_window = next((
+                        event for event in events
+                        if event["event"] == "queued" and event["attempt"] == 0
+                        and event["in_flight_chunks"] == 4
+                    ), None)
+                    durable = db.execute("SELECT coalesce(sum(length), 0) FROM chunks").fetchone()[0]
+                    if first_window is not None and durable > 0:
+                        self.assertEqual(first_window["in_flight_bytes"], 4 * BLOCK)
+                        self.assertEqual(first_window["verified"], 0)
+                        self.assertLess(durable, first_window["sent"])
+                        break
+                    time.sleep(0.01)
+                else:
+                    self.fail(f"Did not observe queued and durable data together:\n{trace.read_text()}")
+            self.stop(crash=True)
+            self.assertFalse((self.output / name).exists())
+            with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True, timeout=0.2)) as db:
+                kept = db.execute("SELECT coalesce(sum(length), 0) FROM chunks").fetchone()[0]
+            self.assertGreaterEqual(kept, durable)
+            self.assertLess(kept, first_window["sent"])
+
+            self.start()
+            stdout, _ = client.communicate(timeout=20)
+            self.assertEqual(client.returncode, 0, trace.read_text())
+        finally:
+            if client.poll() is None:
+                client.kill()
+                client.communicate(timeout=4)
+
+        events = read_events(trace)
+        self.assertFalse(any(event["event"] == "progress" and event["attempt"] == 0 for event in events),
+                         "The original server must stop before the client sees a durable ACK")
+        restored = next(event for event in events if event["event"] == "resume" and event["attempt"] > 0)
+        summary = json.loads(stdout)
+        self.assertEqual(restored["verified"], kept)
+        self.assertEqual(restored["id"], summary["id"])
+        self.assertEqual(summary["sent"] - restored["sent"], len(data) - kept)
+        self.assertEqual(summary["peak_in_flight_chunks"], 4)
+        self.assertEqual(summary["sha256"], hashlib.sha256(data).hexdigest())
+        self.assertEqual((self.output / name).read_bytes(), data)
+
+    def test_pipeline_byte_cap_with_slow_tls_reader(self):
+        self.start("--read-delay-ms", "1")
+        name = "flight-bytes.bin"
+        data = bytes(range(256)) * (5 * MIB // 256) + b"tail"
+        (self.source / name).write_bytes(data)
+        done = subprocess.run(
+            self.client_command(name, "--window", "8", "--chunk", str(MIB)),
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        summary = json.loads(done.stdout)
+        events = [json.loads(line) for line in done.stderr.splitlines()]
+        queued = [event for event in events if event["event"] == "queued"]
+        self.assertTrue(queued)
+        self.assertEqual(max(event["in_flight_bytes"] for event in queued), FLIGHT_CAP)
+        self.assertEqual(max(event["in_flight_chunks"] for event in queued), 4)
+        self.assertTrue(all(0 < event["in_flight_bytes"] <= FLIGHT_CAP for event in queued))
+        self.assertEqual(summary["window"], 8)
+        self.assertEqual(summary["peak_in_flight_bytes"], FLIGHT_CAP)
+        self.assertEqual(summary["peak_in_flight_chunks"], 4)
+        self.assertEqual(summary["sent"], len(data))
+        self.assertEqual((self.output / name).read_bytes(), data)
+
+    def test_pipeline_count_cap_on_sparse_resume(self):
+        self.start()
+        name = "flight-gaps.bin"
+        data = bytes(range(256)) * (9 * BLOCK // 256) + b"\xfe\x00\x01"
+        (self.source / name).write_bytes(data)
+        with self.peer() as peer:
+            peer.sendall(frame(1, begin(name, data)))
+            self.assertEqual(receive(peer)[0], 2)
+            for offset in (4 * BLOCK, BLOCK):
+                peer.sendall(frame(3, chunk(offset, data[offset:offset + BLOCK])))
+                self.assertEqual(receive(peer), (4, RANGE.pack(offset, BLOCK)))
+        summary = self.client(name, "--window", "2", "--chunk", str(BLOCK))
+        self.assertEqual(summary["window"], 2)
+        self.assertEqual(summary["peak_in_flight_chunks"], 2)
+        self.assertEqual(summary["peak_in_flight_bytes"], 2 * BLOCK)
+        self.assertEqual(summary["sent"], len(data) - 2 * BLOCK)
+        self.assertEqual(summary["sha256"], hashlib.sha256(data).hexdigest())
+        self.assertEqual((self.output / name).read_bytes(), data)
+
+    def test_pipeline_empty_input_and_invalid_window(self):
+        self.start()
+        name = "pipeline-empty.bin"
+        (self.source / name).write_bytes(b"")
+        for window in ("0", "9"):
+            with self.subTest(window=window):
+                self.client(name, "--window", window, ok=False)
+        self.assertFalse((self.output / name).exists())
+        summary = self.client(name, "--window", "8")
+        self.assertEqual(summary["window"], 8)
+        self.assertEqual(summary["peak_in_flight_chunks"], 0)
+        self.assertEqual(summary["peak_in_flight_bytes"], 0)
+        self.assertEqual(summary["sent"], 0)
+        self.assertEqual((self.output / name).read_bytes(), b"")
+
     def test_client_death_and_same_transfer_admission(self):
         self.start()
         name = "client-restart.bin"
         data = b"\x00\xff" * (BLOCK * 12)
         (self.source / name).write_bytes(data)
-        command = [str(BIN / "relay-client"), "--root", str(self.source), "--certs", str(self.certs),
-                   "--port", str(self.port), "--file", name, "--pause-ms", "1500"]
+        command = self.client_command(name, "--pause-ms", "5000", "--timeout-ms", "3000", "--retries", "0")
         proc = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         try:
-            self.assertEqual(json.loads(proc.stderr.readline())["event"], "resume")
-            progress = json.loads(proc.stderr.readline())
-            self.assertEqual(progress["event"], "progress", progress)
+            events = map(json.loads, proc.stderr)
+            first = next(events, {})
+            self.assertEqual(first.get("event"), "resume", first)
+            progress = next((event for event in events if event["event"] == "progress"), None)
+            self.assertIsNotNone(progress, "Client exited before its first durable ACK")
             self.assertIn("active session", self.client(name, "--retries", "0", ok=False).stderr)
             self.assertFalse((self.output / name).exists())
         finally:

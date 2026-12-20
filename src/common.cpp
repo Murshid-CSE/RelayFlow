@@ -143,6 +143,7 @@ Options parse(int argc, char** argv, bool server) {
         else if (server && flag == "--read-delay-ms") options.read_delay_ms = integer(value, 0, 100);
         else if (!server && flag == "--pause-ms") options.pause_ms = integer(value, 0, 5000);
         else if (!server && flag == "--retries") options.retries = integer(value, 0, 12);
+        else if (!server && flag == "--window") options.window = integer(value, 1, max_window);
         else if (!server && flag == "--chunk") options.chunk = integer(value, min_chunk, max_chunk);
         else if (!server && flag == "--file") options.file = value;
         else throw Error("unknown option: " + flag);

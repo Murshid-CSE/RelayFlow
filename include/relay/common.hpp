@@ -12,6 +12,7 @@ using Digest = std::array<unsigned char, 32>;
 constexpr uint64_t max_file = 8ULL * 1024 * 1024 * 1024;
 constexpr uint32_t min_chunk = 16384;
 constexpr uint32_t max_chunk = 1048576;
+constexpr int max_window = 8;
 
 struct Meta {
     std::string name;
@@ -67,6 +68,7 @@ struct Options {
     int read_delay_ms = 0;
     int pause_ms = 0;
     int retries = 4;
+    int window = 1;
     uint32_t chunk = 65536;
     bool adaptive = false;
 };

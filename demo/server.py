@@ -15,11 +15,10 @@ import tempfile
 import threading
 import time
 
-from runner import Runner, RunnerError
+from runner import Runner, RunnerError, SCENARIOS, WINDOWS
 
 
 HERE = Path(__file__).resolve().parent
-SCENARIOS = frozenset(("standard", "restart", "adaptive"))
 CSP = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
     "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
@@ -64,7 +63,7 @@ class DemoServer(ThreadingHTTPServer):
         finally:
             self.connection_slots.release()
 
-    def run_demo(self, scenario):
+    def run_demo(self, scenario, window):
         # Generate disposable TLS keys for one local exercise.
         with tempfile.TemporaryDirectory(prefix="relayflow-web-certs-") as temp:
             certs = Path(temp) / "certs"
@@ -75,7 +74,7 @@ class DemoServer(ThreadingHTTPServer):
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
-            return Runner(self.bin_dir, certs).run(scenario)
+            return Runner(self.bin_dir, certs).run(scenario, window)
 
 
 class DemoHandler(BaseHTTPRequestHandler):
@@ -140,12 +139,16 @@ class DemoHandler(BaseHTTPRequestHandler):
         except (OSError, UnicodeError, ValueError):
             self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid scenario JSON."})
             return
-        if not isinstance(payload, dict) or payload.keys() != {"scenario"}:
+        if not isinstance(payload, dict) or payload.keys() not in ({"scenario"}, {"scenario", "window"}):
             self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Select one of the demo scenarios."})
             return
         scenario = payload["scenario"]
         if not isinstance(scenario, str) or scenario not in SCENARIOS:
             self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Select one of the demo scenarios."})
+            return
+        window = payload.get("window", 1)
+        if type(window) is not int or window not in WINDOWS:
+            self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Choose a window of 1, 2, 4, or 8 chunks."})
             return
         if not self.server.demo_lock.acquire(blocking=False):
             self.send_json(HTTPStatus.TOO_MANY_REQUESTS, {"error": "A demo is running. Try again in a few seconds."}, 3)
@@ -155,7 +158,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                 self.send_json(HTTPStatus.TOO_MANY_REQUESTS, {"error": "The demo is ready again in a moment."}, 2)
                 return
             try:
-                result = self.server.run_demo(scenario)
+                result = self.server.run_demo(scenario, window)
             except (RunnerError, subprocess.SubprocessError, OSError):
                 logging.exception("Synthetic transfer failed")
                 self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "The transfer could not finish. Try again."})
