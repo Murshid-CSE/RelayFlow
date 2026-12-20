@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="850" height="470" viewBox="0 0 850 470">
+<rect width="850" height="470" fill="#f8fafc"/>
+<g font-family="system-ui,sans-serif" fill="#0f172a">
+<text x="24" y="36" font-size="22" font-weight="bold">RelayFlow median throughput</text>
+<text x="24" y="62" font-size="14">MiB/s per scenario. Each panel has its own scale.</text>
+<rect x="24" y="88" width="390" height="158" rx="8" fill="#e2e8f0"/>
+<text x="37" y="112" font-size="16" font-weight="bold">loopback</text>
+<text x="37" y="143" font-size="13">fixed64</text>
+<rect x="117" y="129" width="72.5" height="18" rx="3" fill="#0f766e"/>
+<text x="336" y="143" font-size="13">6.30</text>
+<text x="37" y="176" font-size="13">fixed256</text>
+<rect x="117" y="162" width="213.0" height="18" rx="3" fill="#1d4ed8"/>
+<text x="336" y="176" font-size="13">18.50</text>
+<text x="37" y="209" font-size="13">adaptive</text>
+<rect x="117" y="195" width="192.1" height="18" rx="3" fill="#6d28d9"/>
+<text x="336" y="209" font-size="13">16.69</text>
+<rect x="436" y="88" width="390" height="158" rx="8" fill="#e2e8f0"/>
+<text x="449" y="112" font-size="16" font-weight="bold">delay</text>
+<text x="449" y="143" font-size="13">fixed64</text>
+<rect x="529" y="129" width="56.8" height="18" rx="3" fill="#0f766e"/>
+<text x="748" y="143" font-size="13">0.62</text>
+<text x="449" y="176" font-size="13">fixed256</text>
+<rect x="529" y="162" width="213.0" height="18" rx="3" fill="#1d4ed8"/>
+<text x="748" y="176" font-size="13">2.32</text>
+<text x="449" y="209" font-size="13">adaptive</text>
+<rect x="529" y="195" width="14.8" height="18" rx="3" fill="#6d28d9"/>
+<text x="748" y="209" font-size="13">0.16</text>
+<rect x="24" y="266" width="390" height="158" rx="8" fill="#e2e8f0"/>
+<text x="37" y="290" font-size="16" font-weight="bold">slow_read</text>
+<text x="37" y="321" font-size="13">fixed64</text>
+<rect x="117" y="307" width="165.1" height="18" rx="3" fill="#0f766e"/>
+<text x="336" y="321" font-size="13">1.02</text>
+<text x="37" y="354" font-size="13">fixed256</text>
+<rect x="117" y="340" width="213.0" height="18" rx="3" fill="#1d4ed8"/>
+<text x="336" y="354" font-size="13">1.32</text>
+<text x="37" y="387" font-size="13">adaptive</text>
+<rect x="117" y="373" width="165.1" height="18" rx="3" fill="#6d28d9"/>
+<text x="336" y="387" font-size="13">1.02</text>
+<rect x="436" y="266" width="390" height="158" rx="8" fill="#e2e8f0"/>
+<text x="449" y="290" font-size="16" font-weight="bold">restart</text>
+<text x="449" y="321" font-size="13">fixed64</text>
+<rect x="529" y="307" width="99.5" height="18" rx="3" fill="#0f766e"/>
+<text x="748" y="321" font-size="13">2.92</text>
+<text x="449" y="354" font-size="13">fixed256</text>
+<rect x="529" y="340" width="198.7" height="18" rx="3" fill="#1d4ed8"/>
+<text x="748" y="354" font-size="13">5.83</text>
+<text x="449" y="387" font-size="13">adaptive</text>
+<rect x="529" y="373" width="213.0" height="18" rx="3" fill="#6d28d9"/>
+<text x="748" y="387" font-size="13">6.25</text>
+</g></svg>

@@ -1,0 +1,8 @@
+build*
+.git
+*.pem
+*.key
+*.db*
+.lab
+__pycache__
+*.zip

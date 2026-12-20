@@ -1,0 +1,14 @@
+/build*/
+/.lab/
+*.crt
+*.csr
+*.key
+*.pem
+*.sqlite3*
+*.part
+*.pcap*
+*.log
+__pycache__/
+*.pyc
+core
+core.*

@@ -1,0 +1,21 @@
+# Five-minute demonstration
+
+**0:00–0:45** Open the README architecture diagram. Explain that TCP ACKs acknowledge transport bytes. RelayFlow ACKs a chunk after the server has verified, synced and committed it.
+
+**0:45–1:30** Show the wire table and trace BEGIN, STATE, DATA, ACK, FINISH and DONE. Explain the canonical transfer ID and why range checkpoints let a restarted client choose a different chunk size.
+
+**1:30–2:45** Run `bash scripts/demo.sh build`. Point to the initial progress event, the deliberate server termination and the verified bytes in the next STATE. Compare `size` and `sent` in the final JSON. Show the matching digest and byte comparison.
+
+**2:45–3:30** Open the tests. Show incomplete-frame recovery, an ACK lost after SQLite commit, and an out-of-order checkpoint. Run `ctest --test-dir build --output-on-failure`.
+
+**3:30–4:20** Show the measured throughput chart and the restart rows. Describe CPU and RSS measurement and give a case where adaptive chunk sizing was slower. A single local run series cannot establish a universal ranking.
+
+**4:20–5:00** Discuss the stop-and-wait tradeoff and the single persistence lock. Describe how you would add a bounded flight window while keeping per-range ACKs durable.
+
+## Resume bullet options
+
+- Built RelayFlow, a C++17 TCP/TLS file transfer engine with SQLite checkpoint recovery, binary framing, and a bounded worker pool.
+- Implemented idempotent range writes and ordered publication. Verified crash recovery and integrity with GoogleTest, independent Python wire fixtures, and sanitizer builds.
+- Benchmarked fixed and adaptive chunk sizing across local delay, slow-read, and restart scenarios. Measured throughput, CPU time, sampled RSS, recovery time and payload sent after resume.
+
+Use the measured figures from the benchmark report when discussing a specific trial. Keep the environment and injected delay attached to any numbers you present.
