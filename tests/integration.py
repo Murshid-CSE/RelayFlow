@@ -307,6 +307,40 @@ class RelayTest(unittest.TestCase):
         self.assertEqual(summary["sent"], 0)
         self.assertEqual((self.output / name).read_bytes(), b"")
 
+    def test_pipeline_rejects_ack_for_wrong_pending_range(self):
+        name = "wrong-ack.bin"
+        data = b"A" * BLOCK + b"B" * BLOCK
+        (self.source / name).write_bytes(data)
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(self.certs / "server.crt", self.certs / "server.key")
+        context.load_verify_locations(cafile=str(self.certs / "ca.crt"))
+        context.verify_mode = ssl.CERT_REQUIRED
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", self.port))
+            listener.listen()
+            listener.settimeout(5)
+            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+                result = executor.submit(
+                    self.client, name, "--window", "2", "--chunk", str(BLOCK),
+                    "--retries", "0", ok=False
+                )
+                sock, _ = listener.accept()
+                with sock:
+                    sock.settimeout(5)
+                    with context.wrap_socket(sock, server_side=True) as peer:
+                        meta = begin(name, data)
+                        self.assertEqual(receive(peer), (1, meta))
+                        peer.sendall(frame(2, hashlib.sha256(meta).digest()))
+                        self.assertEqual(receive(peer), (3, chunk(0, data[:BLOCK])))
+                        self.assertEqual(receive(peer), (3, chunk(BLOCK, data[BLOCK:])))
+                        # The second chunk is outstanding, but its ACK cannot
+                        # retire the head. This deliberately violates v1 order.
+                        peer.sendall(frame(4, RANGE.pack(BLOCK, BLOCK)))
+                        self.assertEqual(peer.recv(1), b"")
+                failure = result.result(timeout=10)
+                self.assertIn("ACK identifies a different range", failure.stderr)
+                self.assertEqual(failure.stdout, "")
+
     def test_client_death_and_same_transfer_admission(self):
         self.start()
         name = "client-restart.bin"

@@ -1,5 +1,7 @@
 # RelayFlow verification results
 
+The [final 1.1 audit](FINAL-1.1-AUDIT.md) records the additional HTTP, browser and ACK-order checks and links to the latest build logs.
+
 ## Version 1.1
 
 The Linux release and sanitizer builds passed the echo, 12 GoogleTest cases and 15 Python integration cases. The release suite passed twice. New cases cover a crash before the first durable ACK could be returned with four chunks outstanding, the 4 MiB cap with 1 MiB chunks, a sparse resume with a short final chunk, and empty transfers or invalid windows.

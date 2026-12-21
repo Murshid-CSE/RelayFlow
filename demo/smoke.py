@@ -1,6 +1,7 @@
 """Exercise the web bridge and real engine inside a local Linux container."""
 
 from http import HTTPStatus
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -65,6 +66,9 @@ class LiveDemoTest(unittest.TestCase):
         with urlopen(self.base + "/", timeout=5) as page:
             self.assertIn(b"RelayFlow", page.read())
             self.assertIn("frame-ancestors", page.headers["Content-Security-Policy"])
+        # Recruiter links commonly include campaign or referral query parameters.
+        with urlopen(self.base + "/?utm_source=portfolio", timeout=5) as page:
+            self.assertIn(b"RelayFlow", page.read())
         for asset in ("/style.css", "/app.js"):
             with urlopen(self.base + asset, timeout=5) as response:
                 self.assertTrue(response.read())
@@ -85,6 +89,21 @@ class LiveDemoTest(unittest.TestCase):
             self.post({"scenario": "restart"}, **{"Sec-Fetch-Site": "cross-site"})
         self.assertEqual(cross_site.exception.code, HTTPStatus.FORBIDDEN)
 
+    def test_truncated_request_rejected(self):
+        body = b'{"scenario":"standard"}'
+        address = self.base.split(":")[-1]
+        with socket.create_connection(("127.0.0.1", int(address)), timeout=8) as peer:
+            request = (
+                b"POST /api/run HTTP/1.1\r\nHost: localhost\r\n"
+                b"Content-Type: application/json\r\n"
+                + f"Content-Length: {len(body) + 1}\r\n\r\n".encode()
+                + body
+            )
+            peer.sendall(request)
+            peer.shutdown(socket.SHUT_WR)
+            with peer.makefile("rb") as reply:
+                self.assertIn(b"400", reply.readline())
+
     def test_three_real_transfers(self):
         scenarios = (("standard", 1), ("restart", 4), ("adaptive", 8))
         for i, (scenario, window) in enumerate(scenarios):
@@ -104,6 +123,8 @@ class LiveDemoTest(unittest.TestCase):
                 self.assertGreater(result["peak_in_flight_bytes"], 0)
                 self.assertGreater(result["elapsed_ms"], 0)
                 self.assertRegex(result["sha256"], re.compile(r"^[0-9a-f]{64}$"))
+                expected = hashlib.sha256(bytes(range(256)) * 2048).hexdigest()
+                self.assertEqual(result["sha256"], expected)
                 self.assertTrue(result["events"])
                 if scenario == "restart":
                     self.assertEqual(result["in_flight_at_crash_chunks"], 4)

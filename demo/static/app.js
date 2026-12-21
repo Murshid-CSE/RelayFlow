@@ -30,6 +30,7 @@ function exactMetric(id, shortValue, exactValue) {
 function prepare(scenario, window) {
   get("report-caption").textContent = labels[scenario] + " · Window " + window;
   get("error").hidden = true;
+  get("announcement").textContent = "";
   get("results").hidden = true;
   get("empty").hidden = false;
   delete get("empty").dataset.running;
@@ -45,19 +46,28 @@ function validResult(data, scenario, window) {
     count(data.peak_in_flight_chunks) && data.peak_in_flight_chunks > 0 &&
     data.peak_in_flight_chunks <= window &&
     count(data.peak_in_flight_bytes) && data.peak_in_flight_bytes > 0 &&
+    data.peak_in_flight_bytes <= Math.min(data.size_bytes, 4 * 1024 ** 2) &&
     count(data.resubmitted_bytes) && data.sent_bytes === data.size_bytes + data.resubmitted_bytes &&
     Number.isFinite(data.elapsed_ms) && data.elapsed_ms >= 0 &&
     typeof data.sha256 === "string" && /^[a-f0-9]{64}$/i.test(data.sha256) &&
     Array.isArray(data.events) && data.events.length &&
     data.events.every((event) => event && typeof event.label === "string" &&
-      typeof event.detail === "string");
+      typeof event.detail === "string") &&
+    data.events[data.events.length - 1].stage === "verified";
   if (!fieldsValid) return false;
-  if (scenario !== "restart") return true;
+  if (scenario !== "restart") {
+    return data.resubmitted_bytes === 0 && data.verified_before_resume === null &&
+      data.sent_after_resume === null;
+  }
   return count(data.verified_before_resume) && count(data.sent_after_resume) &&
     data.verified_before_resume > 0 && data.sent_after_resume > 0 &&
     data.in_flight_at_crash_chunks === window &&
     count(data.in_flight_at_crash_bytes) && data.in_flight_at_crash_bytes > 0 &&
+    count(data.checkpoint_bytes_before_crash) && data.checkpoint_bytes_before_crash > 0 &&
+    data.checkpoint_bytes_before_crash <= data.verified_before_resume &&
+    data.verified_before_resume <= data.in_flight_at_crash_bytes &&
     data.in_flight_at_crash_bytes <= data.peak_in_flight_bytes &&
+    data.resubmitted_bytes === data.in_flight_at_crash_bytes - data.verified_before_resume &&
     data.verified_before_resume + data.sent_after_resume === data.size_bytes;
 }
 
@@ -187,8 +197,16 @@ get("copy").addEventListener("click", async () => {
     get("copy").textContent = "Copied";
     get("announcement").textContent = "Copied the verified SHA-256 hash.";
   } catch {
+    get("copy").textContent = "Select hash to copy";
     get("announcement").textContent = "Could not copy automatically. Select the hash to copy it.";
   }
 });
 
-get("run").disabled = false;
+// Some browsers restore radio selections after reload, so derive the caption from the form.
+window.addEventListener("pageshow", () => {
+  if (get("state").dataset.state === "ready") {
+    const selected = selection();
+    prepare(selected.scenario, selected.window);
+    get("run").disabled = false;
+  }
+});

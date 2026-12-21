@@ -12,7 +12,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from demo.runner import PAYLOAD_BYTES, Runner, RunnerError, SCENARIOS
+from demo.runner import CHUNK_BYTES, PAYLOAD_BYTES, Runner, RunnerError, SCENARIOS, WINDOWS
 
 BIN_DIR = Path(sys.argv.pop(1)).resolve() if len(sys.argv) > 1 else ROOT / "build"
 
@@ -34,9 +34,8 @@ class DemoRunnerTests(unittest.TestCase):
             )
             runner = Runner(BIN_DIR, certs)
             digests = set()
-            for name in SCENARIOS:
-                with self.subTest(scenario=name):
-                    window = 4
+            for name, window in ((name, window) for name in SCENARIOS for window in WINDOWS):
+                with self.subTest(scenario=name, window=window):
                     result = runner.run(name, window)
                     self.assertEqual(result["scenario"], name)
                     self.assertEqual(result["window"], window)
@@ -51,12 +50,12 @@ class DemoRunnerTests(unittest.TestCase):
                     if name == "restart":
                         self.assertEqual(result["in_flight_at_crash_chunks"], window)
                         self.assertEqual(result["peak_in_flight_chunks"], window)
-                        self.assertGreater(result["resubmitted_bytes"], 0)
-                        self.assertGreater(result["checkpoint_bytes_before_crash"], 0)
+                        self.assertEqual(result["resubmitted_bytes"], (window - 1) * CHUNK_BYTES)
+                        self.assertEqual(result["checkpoint_bytes_before_crash"], CHUNK_BYTES)
                         self.assertEqual(
                             result["sent_bytes"], PAYLOAD_BYTES + result["resubmitted_bytes"],
                         )
-                        self.assertGreater(result["verified_before_resume"], 0)
+                        self.assertEqual(result["verified_before_resume"], CHUNK_BYTES)
                         self.assertEqual(
                             result["verified_before_resume"] + result["sent_after_resume"], PAYLOAD_BYTES,
                         )

@@ -143,6 +143,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; gap: .
 .recovery-legend div + div span { background: #9eafb9; }
 .recovery-legend dd { font-family: ui-monospace, Consolas, monospace; font-size: .91rem; font-weight: 700; }
 .flight-evidence { border-block-start: 1px solid #3d645e; padding-block-start: .58rem; }
+.metric-note { margin-block-start: .7rem; color: var(--muted); font-size: .76rem; }
 .timeline { list-style: none; padding: 0; margin: .62rem 0 0; }
 .timeline li { position: relative; padding: 0 0 .72rem 1.22rem; }
 .timeline li::before { content: ""; position: absolute; inset: .41rem auto auto .08rem; inline-size: .52rem; block-size: .52rem; background: var(--accent); border-radius: 50%; }

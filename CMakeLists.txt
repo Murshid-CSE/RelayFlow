@@ -37,4 +37,7 @@ if(BUILD_TESTING)
     add_test(NAME integration COMMAND ${Python3_EXECUTABLE}
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/integration.py $<TARGET_FILE_DIR:relay-server>)
     set_tests_properties(integration PROPERTIES TIMEOUT 180)
+    add_test(NAME demo_runner COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/demo_runner_test.py $<TARGET_FILE_DIR:relay-server>)
+    set_tests_properties(demo_runner PROPERTIES TIMEOUT 180)
 endif()

@@ -65,10 +65,12 @@ docker run --rm --network none relayflow
 | Compare windows 1, 2, 4 and 8 | [Pipelining benchmark and raw results](benchmarks/PIPELINING.md) |
 | Verify correctness | [Test and verification evidence](docs/VERIFICATION.md) |
 | Review the hardening changes and prepare an interview explanation | [Release audit](docs/AUDIT.md) |
+| See the final 1.1 fixes and audit evidence | [Final 1.1 audit](docs/FINAL-1.1-AUDIT.md) |
 | Practice with Wireshark, GDB and sanitizers | [Lab exercises](docs/LABS.md) |
 | Walk through the project in five minutes | [Demonstration and resume notes](docs/DEMO.md) |
 | Learn the code from sockets to SQLite | [File and function study guide](docs/STUDY.md) |
 | Prepare for placement interviews | [100 interview questions and answers](docs/INTERVIEW.md) |
+| Defend the 1.1 benchmark and recovery claims | [Pipelining placement viva](docs/PIPELINING-VIVA.md) |
 | Validate your ability to change the code | [Practical examination](docs/PRACTICAL.md) |
 
 ## Scope

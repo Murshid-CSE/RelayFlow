@@ -14,8 +14,15 @@
 
 ## Resume bullet options
 
-- Built RelayFlow, a C++17 TCP/TLS file transfer engine with SQLite checkpoint recovery, binary framing, and a bounded worker pool.
-- Implemented idempotent range writes and verified a 6 MiB transfer recovered from server termination while resending only missing bytes. Added regression coverage for whole-file mismatch recovery, TLS trust validation and frame deadlines.
-- Benchmarked 1, 2, 4 and 8 chunk windows under direct loopback, added latency and forced server death. Measured throughput, CPU time, sampled RSS, recovery time and payload resubmitted after resume.
+- Developed a C++17/Linux resumable TCP file-transfer engine using mutual TLS, SHA-256, durable SQLite checkpoints and a bounded worker pool.
+- Implemented a configurable 1–8 chunk pipeline with a 4 MiB outstanding payload limit. Improved median throughput from 1.18 to 5.60 MiB/s (4.8×) on a synthetic 4 MiB transfer with 64 KiB chunks and 40 ms added round-trip delay.
+- Verified all 24 benchmark trials using independent SHA-256 checks. Recovered a 4 MiB transfer after SIGKILL with median recovery times of 309–313 ms, including 250 ms of planned downtime, by resending only ranges missing from durable STATE.
+- Built and hosted an interactive demo that executes the actual C++ client and receiver. Demonstrated eight outstanding chunks, a 64 KiB recovered checkpoint and 448 KiB submitted again after server death on a 512 KiB sample.
 
 Use the measured figures from the benchmark report when discussing a specific trial. Keep the environment and injected delay attached to any numbers you present.
+
+## Be ready to defend the numbers
+
+- The 4.8× comparison uses medians of two trials per window under the same controlled delay. Direct loopback reached about 7.7 MiB/s across windows 2, 4 and 8, so a larger window will not guarantee a speedup on other paths.
+- The 4 MiB application payload limit excludes framing, TLS buffers, socket buffers and the checkpoint snapshot. The queue holds range metadata and send times. The benchmark's separate RSS measurement includes both C++ processes.
+- A durable range can survive even if its application ACK was lost. Explain how the retry receives STATE and computes the gaps. Keep the hosted 512 KiB exercise distinct from the 4 MiB benchmark and 6 MiB command-line demo.

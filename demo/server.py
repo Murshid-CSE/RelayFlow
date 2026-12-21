@@ -105,10 +105,11 @@ class DemoHandler(BaseHTTPRequestHandler):
         self.respond(status, json.dumps(value).encode(), "application/json", retry)
 
     def do_GET(self):
-        if self.path == "/healthz":
+        path = self.path.partition("?")[0]
+        if path == "/healthz":
             self.send_json(HTTPStatus.OK, {"status": "ok"})
-        elif self.path in self.server.pages:
-            body, content_type = self.server.pages[self.path]
+        elif path in self.server.pages:
+            body, content_type = self.server.pages[path]
             self.respond(HTTPStatus.OK, body, content_type)
         else:
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "Page not found."})
@@ -135,7 +136,10 @@ class DemoHandler(BaseHTTPRequestHandler):
             self.send_json(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {"error": "Send a JSON scenario."})
             return
         try:
-            payload = json.loads(self.rfile.read(int(lengths[0])))
+            body = self.rfile.read(int(lengths[0]))
+            if len(body) != int(lengths[0]):
+                raise ValueError("Incomplete scenario JSON.")
+            payload = json.loads(body)
         except (OSError, UnicodeError, ValueError):
             self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid scenario JSON."})
             return

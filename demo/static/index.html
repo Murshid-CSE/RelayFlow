@@ -97,7 +97,7 @@
         </div>
         <dl class="metrics" aria-label="Transfer measurements">
           <div><dt>File size</dt><dd id="size">—</dd><small id="size-exact" hidden></small></div>
-          <div><dt>Total payload sent</dt><dd id="sent">—</dd><small id="sent-exact" hidden></small></div>
+          <div><dt>Payload submitted</dt><dd id="sent">—</dd><small id="sent-exact" hidden></small></div>
           <div><dt>Peak in flight</dt><dd id="peak">—</dd><small id="peak-exact" hidden></small></div>
           <div><dt>Elapsed time</dt><dd id="elapsed">—</dd><small id="elapsed-exact" hidden></small></div>
         </dl>
@@ -129,6 +129,7 @@
               <div><dt>Awaiting ACK at crash</dt><dd id="crash-flight"></dd></div>
               <div><dt>Payload submitted again</dt><dd id="resubmitted"></dd></div>
             </dl>
+            <p class="metric-note">Payload counts exclude TCP and TLS overhead. Pending chunks may already be committed even when their ACK has not arrived.</p>
           </section>
           <section class="timeline-section" aria-labelledby="timeline-title">
             <h3 id="timeline-title">Transfer timeline</h3>
