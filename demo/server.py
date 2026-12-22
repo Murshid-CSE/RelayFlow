@@ -19,8 +19,9 @@ from runner import Runner, RunnerError, SCENARIOS, WINDOWS
 
 
 HERE = Path(__file__).resolve().parent
+FRONTEND = "https://relayflow-lab.onrender.com"
 CSP = (
-    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
     "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )
 
@@ -42,6 +43,7 @@ class DemoServer(ThreadingHTTPServer):
         self.pages = {
             "/": index,
             "/app.js": js, "/static/app.js": js,
+            "/engine.js": ((static / "engine.js").read_bytes(), "text/javascript; charset=utf-8"),
             "/style.css": css, "/static/style.css": css,
         }
         super().__init__(address, DemoHandler)
@@ -85,11 +87,34 @@ class DemoHandler(BaseHTTPRequestHandler):
         # Keep request lines and visitor addresses out of demo logs.
         return
 
+    def from_frontend(self):
+        return self.headers.get_all("Origin") == [FRONTEND]
+
+    def do_OPTIONS(self):
+        # Permit only the credential-free JSON demo from the published static UI.
+        names = self.headers.get("Access-Control-Request-Headers", "")
+        if (self.path != "/api/run" or not self.from_frontend()
+                or self.headers.get("Access-Control-Request-Method") != "POST"
+                or any(h.strip().lower() != "content-type" for h in names.split(",") if h)):
+            self.send_json(HTTPStatus.FORBIDDEN, {"error": "Unsupported preflight."})
+            return
+        self.respond(HTTPStatus.NO_CONTENT, b"", "text/plain")
+
     def respond(self, status, body, content_type, retry=None):
         self.close_connection = True
         self.send_response(status)
         self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(body)))
+        if status != HTTPStatus.NO_CONTENT:
+            self.send_header("Content-Length", str(len(body)))
+        if self.path.partition("?")[0] in ("/healthz", "/api/run"):
+            self.send_header("Vary", "Origin")
+            if self.from_frontend():
+                self.send_header("Access-Control-Allow-Origin", FRONTEND)
+                self.send_header("Access-Control-Expose-Headers", "Retry-After")
+                if self.command == "OPTIONS" and status == HTTPStatus.NO_CONTENT:
+                    self.send_header("Access-Control-Allow-Methods", "POST")
+                    self.send_header("Access-Control-Allow-Headers", "Content-Type")
+                    self.send_header("Access-Control-Max-Age", "600")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Security-Policy", CSP)
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -120,7 +145,7 @@ class DemoHandler(BaseHTTPRequestHandler):
         if self.path != "/api/run":
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "Page not found."})
             return
-        if self.headers.get("Sec-Fetch-Site") == "cross-site":
+        if self.headers.get("Sec-Fetch-Site") == "cross-site" and not self.from_frontend():
             self.send_json(HTTPStatus.FORBIDDEN, {"error": "Open the RelayFlow demo to launch a transfer."})
             return
         lengths = self.headers.get_all("Content-Length") or []

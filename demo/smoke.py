@@ -69,7 +69,7 @@ class LiveDemoTest(unittest.TestCase):
         # Recruiter links commonly include campaign or referral query parameters.
         with urlopen(self.base + "/?utm_source=portfolio", timeout=5) as page:
             self.assertIn(b"RelayFlow", page.read())
-        for asset in ("/style.css", "/app.js"):
+        for asset in ("/style.css", "/app.js", "/engine.js"):
             with urlopen(self.base + asset, timeout=5) as response:
                 self.assertTrue(response.read())
         with self.assertRaises(HTTPError) as missing:
@@ -88,6 +88,30 @@ class LiveDemoTest(unittest.TestCase):
         with self.assertRaises(HTTPError) as cross_site:
             self.post({"scenario": "restart"}, **{"Sec-Fetch-Site": "cross-site"})
         self.assertEqual(cross_site.exception.code, HTTPStatus.FORBIDDEN)
+
+    def test_static_ui_origin(self):
+        origin = "https://relayflow-lab.onrender.com"
+        headers = {"Origin": origin, "Access-Control-Request-Method": "POST",
+                   "Access-Control-Request-Headers": "content-type"}
+        preflight = Request(self.base + "/api/run", headers=headers, method="OPTIONS")
+        with urlopen(preflight, timeout=5) as response:
+            self.assertEqual(response.status, 204)
+            self.assertEqual(response.headers["Access-Control-Allow-Origin"], origin)
+            self.assertIsNone(response.headers["Access-Control-Allow-Credentials"])
+        with urlopen(Request(self.base + "/healthz", headers={"Origin": origin}), timeout=5) as r:
+            self.assertEqual(r.headers["Access-Control-Allow-Origin"], origin)
+        for bad in ({"Origin": origin + ".invalid"}, {"Access-Control-Request-Method": "DELETE"},
+                    {"Access-Control-Request-Headers": "authorization"}):
+            req = Request(self.base + "/api/run", headers={**headers, **bad}, method="OPTIONS")
+            with self.assertRaises(HTTPError) as blocked:
+                urlopen(req, timeout=5)
+            self.assertEqual(blocked.exception.code, 403)
+            blocked.exception.close()
+        with self.assertRaises(HTTPError) as problem:
+            self.post({"scenario": "bad"}, Origin=origin, **{"Sec-Fetch-Site": "cross-site"})
+        self.assertEqual(problem.exception.code, 400)
+        self.assertEqual(problem.exception.headers["Access-Control-Allow-Origin"], origin)
+        problem.exception.close()
 
     def test_truncated_request_rejected(self):
         body = b'{"scenario":"standard"}'
@@ -113,7 +137,7 @@ class LiveDemoTest(unittest.TestCase):
                 payload = {"scenario": scenario}
                 if window != 1:
                     payload["window"] = window
-                result = self.post(payload)
+                result = self.post(payload, Origin="https://relayflow-lab.onrender.com", **{"Sec-Fetch-Site": "cross-site"})
                 self.assertEqual(result["scenario"], scenario)
                 self.assertEqual(result["window"], window)
                 self.assertGreater(result["size_bytes"], 0)

@@ -23,4 +23,21 @@ This runs the real engine and checks the three scenarios over HTTP, along with i
 
 ## Hosting
 
-Use the repository root as the Docker build context, `Dockerfile.web` as the build file, and `/healthz` as the HTTP health check. The web command reads the hosting platform's `PORT` variable. A free Render instance can sleep after inactivity, so the first visit may need time to wake the service. [Render free instances](https://render.com/docs/free)
+The [public lab](https://relayflow-lab.onrender.com/) is a free Render static site. Publish only `demo/static/` from the main branch. No build dependencies are required. The HTML, scripts, styles and documentation links are available independently of the engine. No secrets or binaries belong in this directory.
+
+The separate [engine service](https://relayflow-murshid.onrender.com/healthz) uses `Dockerfile.web` from the repository root, the platform-provided `PORT` and an HTTP health check at `/healthz`. The local Docker image still serves both the UI and the API on the same origin. If either production host changes, update the exact origins in `demo/server.py`, `demo/static/engine.js`, the HTML content security policy and the smoke tests together. Deploy the API first.
+
+On a real visit the UI makes one readiness request. A submitted run waits for a JSON health check, backs off during startup and respects a busy engine's cooldown. Only isolated synthetic runs can be retried. Up to five POST attempts share a time budget of about 110 seconds. No scheduled pings are needed. If the engine is unavailable, the page offers a retry and links to measured results. It never reports a local simulation as a successful live run. [Free instances can sleep after 15 minutes of inactivity](https://render.com/docs/free), and availability depends on Render and its free quotas.
+
+## Test the hosted UI
+
+Run the following from the repository root with Node.js 22 or newer. Use only a deployment you control. The browser suite makes twelve real transfers and waits between runs.
+
+```sh
+node --test tests/engine.test.cjs
+npm install --no-save --no-package-lock playwright
+npx playwright install chromium
+node tests/hosted_demo.cjs https://relayflow-lab.onrender.com/
+```
+
+The suite exercises desktop Chromium and a touch-enabled phone viewport. It checks SHA-256 against a reconstructed 512 KiB input, restart accounting, reports and layout. Use a physical phone as an additional check when available.

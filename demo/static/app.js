@@ -42,7 +42,7 @@ function prepare(scenario, window) {
 function validResult(data, scenario, window) {
   const count = (value) => Number.isSafeInteger(value) && value >= 0;
   const fieldsValid = data && data.scenario === scenario && data.window === window &&
-    count(data.size_bytes) && data.size_bytes > 0 && count(data.sent_bytes) &&
+    data.size_bytes === 512 * 1024 && count(data.sent_bytes) &&
     count(data.peak_in_flight_chunks) && data.peak_in_flight_chunks > 0 &&
     data.peak_in_flight_chunks <= window &&
     count(data.peak_in_flight_bytes) && data.peak_in_flight_bytes > 0 &&
@@ -140,50 +140,31 @@ form.addEventListener("submit", async (event) => {
   get("run").disabled = true;
   get("run-label").textContent = "Running…";
   get("empty").dataset.running = "true";
-  get("empty-title").textContent = "Running the transfer";
-  get("empty-text").textContent = "The demo server is running the scenario on a synthetic file.";
-  get("announcement").textContent = `Running ${labels[scenario].toLowerCase()}.`;
-  state("running", "Running");
-
-  const controller = new AbortController();
-  const coldStart = setTimeout(() => {
-    const message = "The server may be waking up. This can take about a minute.";
+  if (matchMedia("(max-width: 760px)").matches) {
+    get("report").scrollIntoView({ block: "start" });
+  }
+  function progress(phase, title, message) {
+    get("empty-title").textContent = title;
     get("empty-text").textContent = message;
     get("announcement").textContent = message;
-  }, 8000);
-  const deadline = setTimeout(() => controller.abort(), 90000);
-
+    const waiting = phase === "waiting";
+    state("running", waiting ? "Connecting" : "Running");
+    get("run-label").textContent = waiting ? "Connecting…" : "Running…";
+  }
+  progress("waiting", "Connecting to the engine", "The first run after inactivity may take about a minute.");
   try {
-    const response = await fetch("/api/run", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ scenario, window }),
-      signal: controller.signal,
-      cache: "no-store",
-      credentials: "omit",
-    });
-    const data = await response.json().catch(() => null);
-    if (!response.ok) {
-      const fallback = response.status === 429 ? "Another demo is running. Wait a moment and try again."
-        : "The demo server is temporarily unavailable. Try again in a moment.";
-      throw new Error(data && typeof data.error === "string" ? data.error : fallback);
-    }
+    const data = await engine.run({ scenario, window }, progress);
     if (!validResult(data, scenario, window)) {
       throw new Error("The server returned an incomplete report. Please try again.");
     }
     showResult(data);
   } catch (error) {
     get("empty").hidden = true;
-    get("error-text").textContent = error.name === "AbortError"
-      ? "The demo timed out. The server may have been waking up. Try again in a moment."
-      : error instanceof TypeError
-        ? "Could not connect to the demo server. Check your connection and try again."
-        : error.message;
+    get("error-text").textContent = error.message;
+    engine.indicate("waiting", "Select Run demo to try again.");
     get("error").hidden = false;
     state("error", "Try again");
   } finally {
-    clearTimeout(coldStart);
-    clearTimeout(deadline);
     get("scenarios").disabled = false;
     get("windows").disabled = false;
     get("run").disabled = false;
@@ -208,5 +189,6 @@ window.addEventListener("pageshow", () => {
     const selected = selection();
     prepare(selected.scenario, selected.window);
     get("run").disabled = false;
+    engine.warm();
   }
 });

@@ -2,11 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://relayflow-murshid.onrender.com; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Choose a bounded transfer window and see how RelayFlow's TCP checkpoints survive a server restart.">
   <meta name="theme-color" content="#10171c">
+  <link rel="icon" href="data:,">
   <title>RelayFlow · Network transfer demo</title>
   <link rel="stylesheet" href="/style.css">
+  <script defer src="/engine.js"></script>
   <script defer src="/app.js"></script>
 </head>
 <body>
@@ -76,6 +80,7 @@
             <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m7 4 9 6-9 6V4Z"/></svg>
             <span id="run-label">Run demo</span>
           </button>
+          <p id="engine-status" class="engine-status" role="status">Checking the transfer engine…</p>
           <noscript><p class="setup-note">Enable JavaScript to run the interactive demo.</p></noscript>
         </form>
 
@@ -113,6 +118,7 @@
         <div id="error" class="error" role="alert" hidden>
           <h3>Could not complete the run</h3>
           <p id="error-text"></p>
+          <a href="https://github.com/Murshid-CSE/RelayFlow/blob/main/benchmarks/PIPELINING.md">View recorded benchmark results</a>
         </div>
         <div id="results" class="results" hidden>
           <section id="recovery" class="recovery" aria-labelledby="recovery-title" hidden>

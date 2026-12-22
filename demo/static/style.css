@@ -97,6 +97,11 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; gap: .
 #window-help { margin-block-start: .32rem; color: var(--muted); font-size: .76rem; }
 
 .primary-button { display: flex; align-items: center; justify-content: center; gap: .45rem; inline-size: 100%; min-block-size: 2.85rem; margin-block-start: .9rem; border: 1px solid transparent; border-radius: .62rem; background: var(--accent); color: var(--accent-ink); font-weight: 800; font-size: .93rem; }
+.engine-status { margin: .62rem auto 0; text-align: center; color: var(--muted); font-size: .82rem; line-height: 1.45; }
+.engine-status[data-mode="warm"] { color: var(--accent); }
+.engine-status[data-mode="waiting"] { color: var(--busy); }
+.error a { display: inline-block; margin-top: .7rem; font-size: .9rem; color: var(--accent); }
+#report { scroll-margin-block-start: 1rem; }
 .primary-button:hover:not(:disabled) { background: #a8f5dd; }
 .primary-button:disabled { opacity: .72; }
 .primary-button svg { fill: currentColor; inline-size: 1.06rem; block-size: 1.06rem; }

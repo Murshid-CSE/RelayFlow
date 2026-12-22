@@ -1,6 +1,8 @@
 # RelayFlow
 
-**[Try the live RelayFlow demo](https://relayflow-murshid.onrender.com/)** · No sign-in required
+**[Try the live RelayFlow demo](https://relayflow-lab.onrender.com/)** · No sign-in required
+
+Choose **Server restart** and click **Run demo**. The page loads from a static CDN. If the C++ engine is asleep, the page reconnects automatically. The first run may take about a minute.
 
 **Fault-Tolerant Resumable Network File Transfer Engine**
 
