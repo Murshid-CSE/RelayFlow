@@ -1,12 +1,12 @@
 # RelayFlow
 
-**[Try the live RelayFlow demo](https://relayflow-murshid.onrender.com/)** · No sign-in required
+**[Try the instant restart simulation](https://murshid-cse.github.io/Murshid-Portfolio/#work/relayflow)** · [Run the live C++ demo](https://relayflow-murshid.onrender.com/) · [Recorded trials](benchmarks/pipelining-results/trials.csv)
 
-**Fault-Tolerant Resumable Network File Transfer Engine**
+The simulation runs in your browser. Choose **Stop receiver** to interrupt the transfer. The live demo runs the C++ engine and can take about 15 seconds to wake after inactivity.
 
-[GitHub Actions build and test results](https://github.com/Murshid-CSE/RelayFlow/actions/workflows/ci.yml)
+**What survived a crash?** In [eight recorded Linux loopback trials](benchmarks/PIPELINING.md), the receiver kept the first 64 KiB of a 4 MiB file. On restart the client sent the remaining 4,128,768 bytes. All eight files matched the original SHA-256 digest.
 
-The [browser demo guide](docs/WEB-DEMO.md) shows how to run synthetic transfers and inspect checkpoint recovery in a web interface.
+[Browser demo guide](docs/WEB-DEMO.md) · [Build and test results](https://github.com/Murshid-CSE/RelayFlow/actions/workflows/ci.yml)
 
 RelayFlow is a C++17 Linux CLI that uploads binary files over TCP and mutual TLS. It keeps verified checkpoints on the receiver. If a connection or process dies mid-upload, start the same transfer again and send only the missing byte ranges.
 

@@ -29,9 +29,21 @@
 
   <main class="container" id="lab">
     <section class="intro" aria-labelledby="page-title">
-      <p class="eyebrow"><span></span> RelayFlow 1.1 · Interactive network lab</p>
-      <h1 id="page-title">Interrupt a transfer.<br><em>Watch it recover.</em></h1>
-      <p class="intro-text">Choose a transfer window for the C++ engine. Restart the server mid-transfer to see which bytes it can recover from disk.</p>
+      <div>
+        <p class="eyebrow"><span></span> RelayFlow 1.1 · Interactive network lab</p>
+        <h1 id="page-title">Interrupt a transfer.<br><em>Watch it recover.</em></h1>
+        <p class="intro-text">Run the C++ engine, interrupt the receiver and see which bytes survive on disk. After inactivity the live server may take about 15 seconds to wake.</p>
+      </div>
+      <aside class="sample" aria-label="Recorded benchmark example">
+        <p class="eyebrow"><span></span> Recorded sample · Linux loopback</p>
+        <h2>4 MiB file <span aria-hidden="true">/</span> 8 restart trials</h2>
+        <dl>
+          <div><dt>Saved before crash</dt><dd>64 KiB</dd></div>
+          <div><dt>Sent on resume</dt><dd>4,128,768 bytes</dd></div>
+          <div><dt>SHA-256 matches</dt><dd>8 of 8 files</dd></div>
+        </dl>
+        <p><a href="https://murshid-cse.github.io/Murshid-Portfolio/#work/relayflow">Instant simulation</a> · <a href="https://github.com/Murshid-CSE/RelayFlow/blob/main/benchmarks/pipelining-results/trials.csv">View raw trials</a></p>
+      </aside>
     </section>
 
     <div class="workspace">
