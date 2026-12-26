@@ -27,7 +27,10 @@ function exactMetric(id, shortValue, exactValue) {
   exact.hidden = !exactValue;
 }
 
+let recordings;
+
 function prepare(scenario, window) {
+  get("report-title").textContent = "Transfer report";
   get("report-caption").textContent = labels[scenario] + " · Window " + window;
   get("error").hidden = true;
   get("announcement").textContent = "";
@@ -35,14 +38,17 @@ function prepare(scenario, window) {
   get("empty").hidden = false;
   delete get("empty").dataset.running;
   get("empty-title").textContent = "Ready for a run";
-  get("empty-text").textContent = "Run the demo to see real transfer measurements, checkpoint activity, and file verification.";
+  get("empty-text").textContent = "Choose Run live transfer to measure this scenario with the C++ engine.";
   for (const id of ["size", "sent", "peak", "elapsed"]) exactMetric(id, "—", "");
+  state("ready", "Ready");
+  const sample = recordings?.[scenario]?.[window];
+  if (validResult(sample, scenario, window)) showResult(sample, true);
 }
 
 function validResult(data, scenario, window) {
   const count = (value) => Number.isSafeInteger(value) && value >= 0;
   const fieldsValid = data && data.scenario === scenario && data.window === window &&
-    count(data.size_bytes) && data.size_bytes > 0 && count(data.sent_bytes) &&
+    data.size_bytes === 512 * 1024 && count(data.sent_bytes) &&
     count(data.peak_in_flight_chunks) && data.peak_in_flight_chunks > 0 &&
     data.peak_in_flight_chunks <= window &&
     count(data.peak_in_flight_bytes) && data.peak_in_flight_bytes > 0 &&
@@ -71,7 +77,8 @@ function validResult(data, scenario, window) {
     data.verified_before_resume + data.sent_after_resume === data.size_bytes;
 }
 
-function showResult(data) {
+function showResult(data, recorded = false) {
+  get("report-title").textContent = recorded ? "Recorded transfer" : "Live transfer";
   const chunks = data.peak_in_flight_chunks;
   exactMetric("peak", chunks + (chunks === 1 ? " chunk" : " chunks"), "Peak payload " + bytes(data.peak_in_flight_bytes));
   exactMetric("size", bytes(data.size_bytes), `${formatter.format(data.size_bytes)} bytes`);
@@ -110,7 +117,12 @@ function showResult(data) {
   get("copy").hidden = !navigator.clipboard;
   get("empty").hidden = true;
   get("results").hidden = false;
-  state("complete", "Verified");
+  if (recorded) {
+    state("recorded", "Recorded");
+    get("announcement").textContent = "Recorded run. " + get("report-caption").textContent;
+    return;
+  }
+  state("complete", "Verified live");
   get("announcement").textContent = recovered
     ? `Transfer verified. The client sent ${formatter.format(data.sent_after_resume)} bytes after the restart.`
     : "Transfer complete. The output file hash matched the input.";
@@ -126,7 +138,6 @@ function selection() {
 form.addEventListener("change", () => {
   const { scenario, window } = selection();
   prepare(scenario, window);
-  state("ready", "Ready");
 });
 
 form.addEventListener("submit", async (event) => {
@@ -139,55 +150,42 @@ form.addEventListener("submit", async (event) => {
   get("windows").disabled = true;
   get("run").disabled = true;
   get("run-label").textContent = "Running…";
-  get("empty").dataset.running = "true";
-  get("empty-title").textContent = "Running the transfer";
-  get("empty-text").textContent = "The demo server is running the scenario on a synthetic file.";
-  get("announcement").textContent = `Running ${labels[scenario].toLowerCase()}.`;
-  state("running", "Running");
-
-  const controller = new AbortController();
-  const coldStart = setTimeout(() => {
-    const message = "The server may be waking up. This can take about a minute.";
-    get("empty-text").textContent = message;
-    get("announcement").textContent = message;
-  }, 8000);
-  const deadline = setTimeout(() => controller.abort(), 90000);
-
+  get("empty").hidden = true;
+  get("connection").hidden = false;
+  const started = performance.now();
+  get("wait").textContent = "0 s";
+  const timer = setInterval(() => {
+    get("wait").textContent = Math.floor((performance.now() - started) / 1000) + " s";
+  }, 1000);
+  if (matchMedia("(max-width: 760px)").matches) {
+    get("report").scrollIntoView({ block: "start" });
+  }
+  function progress(phase, title, message) {
+    get("progress-text").textContent = message;
+    const waiting = phase === "waiting";
+    if (get("results").hidden) state("running", waiting ? "Connecting" : "Running");
+    get("run-label").textContent = waiting ? "Connecting…" : "Running…";
+  }
+  progress("waiting", "Connecting to the engine", "Connecting to the live engine. After inactivity this can take a minute or longer. We’ll retry for up to two minutes.");
   try {
-    const response = await fetch("/api/run", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ scenario, window }),
-      signal: controller.signal,
-      cache: "no-store",
-      credentials: "omit",
-    });
-    const data = await response.json().catch(() => null);
-    if (!response.ok) {
-      const fallback = response.status === 429 ? "Another demo is running. Wait a moment and try again."
-        : "The demo server is temporarily unavailable. Try again in a moment.";
-      throw new Error(data && typeof data.error === "string" ? data.error : fallback);
-    }
+    const data = await engine.run({ scenario, window }, progress);
     if (!validResult(data, scenario, window)) {
       throw new Error("The server returned an incomplete report. Please try again.");
     }
     showResult(data);
   } catch (error) {
     get("empty").hidden = true;
-    get("error-text").textContent = error.name === "AbortError"
-      ? "The demo timed out. The server may have been waking up. Try again in a moment."
-      : error instanceof TypeError
-        ? "Could not connect to the demo server. Check your connection and try again."
-        : error.message;
+    get("error-text").textContent = error.message;
+    engine.indicate("waiting", "Select Run live transfer to retry.");
     get("error").hidden = false;
-    state("error", "Try again");
+    if (get("results").hidden) state("error", "Try again");
   } finally {
-    clearTimeout(coldStart);
-    clearTimeout(deadline);
+    clearInterval(timer);
+    get("connection").hidden = true;
     get("scenarios").disabled = false;
     get("windows").disabled = false;
     get("run").disabled = false;
-    get("run-label").textContent = "Run demo";
+    get("run-label").textContent = "Run live transfer";
   }
 });
 
@@ -202,11 +200,22 @@ get("copy").addEventListener("click", async () => {
   }
 });
 
-// Some browsers restore radio selections after reload, so derive the caption from the form.
+// The static measurements remain usable even if the live service is asleep.
+// A delayed sample must never overwrite a completed live run.
+fetch("/recordings.json").then(response => response.ok ? response.json() : null)
+  .then(samples => {
+    recordings = samples;
+    if (get("state").dataset.state === "ready") {
+      const selected = selection();
+      prepare(selected.scenario, selected.window);
+    }
+  }).catch(() => { /* The live controls still work without the recording. */ });
+
 window.addEventListener("pageshow", () => {
-  if (get("state").dataset.state === "ready") {
+  if (["ready", "recorded"].includes(get("state").dataset.state) && get("connection").hidden) {
     const selected = selection();
     prepare(selected.scenario, selected.window);
     get("run").disabled = false;
+    engine.warm();
   }
 });

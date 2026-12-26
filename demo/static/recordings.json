@@ -1,0 +1,444 @@
+{
+  "standard": {
+    "1": {
+      "scenario": "standard",
+      "size_bytes": 524288,
+      "verified_before_resume": null,
+      "sent_after_resume": null,
+      "sent_bytes": 524288,
+      "elapsed_ms": 342,
+      "window": 1,
+      "peak_in_flight_chunks": 1,
+      "peak_in_flight_bytes": 65536,
+      "in_flight_at_crash_chunks": null,
+      "in_flight_at_crash_bytes": null,
+      "checkpoint_bytes_before_crash": null,
+      "resubmitted_bytes": 0,
+      "sha256": "33bc8aab40703678c3ebe94d2dd8f2afff285dd901f9234e841e4679f8204fd5",
+      "events": [
+        {
+          "stage": "setup",
+          "label": "Synthetic file prepared",
+          "detail": "524,288 bytes in a disposable local workspace."
+        },
+        {
+          "stage": "transfer",
+          "label": "Chunks acknowledged over mutual TLS",
+          "detail": "The sender received 8 durable chunk ACKs."
+        },
+        {
+          "stage": "verified",
+          "label": "Published file verified",
+          "detail": "The Python SHA-256 of the destination matched both the input and the C++ client result."
+        }
+      ]
+    },
+    "2": {
+      "scenario": "standard",
+      "size_bytes": 524288,
+      "verified_before_resume": null,
+      "sent_after_resume": null,
+      "sent_bytes": 524288,
+      "elapsed_ms": 239,
+      "window": 2,
+      "peak_in_flight_chunks": 2,
+      "peak_in_flight_bytes": 131072,
+      "in_flight_at_crash_chunks": null,
+      "in_flight_at_crash_bytes": null,
+      "checkpoint_bytes_before_crash": null,
+      "resubmitted_bytes": 0,
+      "sha256": "33bc8aab40703678c3ebe94d2dd8f2afff285dd901f9234e841e4679f8204fd5",
+      "events": [
+        {
+          "stage": "setup",
+          "label": "Synthetic file prepared",
+          "detail": "524,288 bytes in a disposable local workspace."
+        },
+        {
+          "stage": "transfer",
+          "label": "Chunks acknowledged over mutual TLS",
+          "detail": "The sender received 8 durable chunk ACKs."
+        },
+        {
+          "stage": "verified",
+          "label": "Published file verified",
+          "detail": "The Python SHA-256 of the destination matched both the input and the C++ client result."
+        }
+      ]
+    },
+    "4": {
+      "scenario": "standard",
+      "size_bytes": 524288,
+      "verified_before_resume": null,
+      "sent_after_resume": null,
+      "sent_bytes": 524288,
+      "elapsed_ms": 239,
+      "window": 4,
+      "peak_in_flight_chunks": 4,
+      "peak_in_flight_bytes": 262144,
+      "in_flight_at_crash_chunks": null,
+      "in_flight_at_crash_bytes": null,
+      "checkpoint_bytes_before_crash": null,
+      "resubmitted_bytes": 0,
+      "sha256": "33bc8aab40703678c3ebe94d2dd8f2afff285dd901f9234e841e4679f8204fd5",
+      "events": [
+        {
+          "stage": "setup",
+          "label": "Synthetic file prepared",
+          "detail": "524,288 bytes in a disposable local workspace."
+        },
+        {
+          "stage": "transfer",
+          "label": "Chunks acknowledged over mutual TLS",
+          "detail": "The sender received 8 durable chunk ACKs."
+        },
+        {
+          "stage": "verified",
+          "label": "Published file verified",
+          "detail": "The Python SHA-256 of the destination matched both the input and the C++ client result."
+        }
+      ]
+    },
+    "8": {
+      "scenario": "standard",
+      "size_bytes": 524288,
+      "verified_before_resume": null,
+      "sent_after_resume": null,
+      "sent_bytes": 524288,
+      "elapsed_ms": 238,
+      "window": 8,
+      "peak_in_flight_chunks": 8,
+      "peak_in_flight_bytes": 524288,
+      "in_flight_at_crash_chunks": null,
+      "in_flight_at_crash_bytes": null,
+      "checkpoint_bytes_before_crash": null,
+      "resubmitted_bytes": 0,
+      "sha256": "33bc8aab40703678c3ebe94d2dd8f2afff285dd901f9234e841e4679f8204fd5",
+      "events": [
+        {
+          "stage": "setup",
+          "label": "Synthetic file prepared",
+          "detail": "524,288 bytes in a disposable local workspace."
+        },
+        {
+          "stage": "transfer",
+          "label": "Chunks acknowledged over mutual TLS",
+          "detail": "The sender received 8 durable chunk ACKs."
+        },
+        {
+          "stage": "verified",
+          "label": "Published file verified",
+          "detail": "The Python SHA-256 of the destination matched both the input and the C++ client result."
+        }
+      ]
+    }
+  },
+  "restart": {
+    "1": {
+      "scenario": "restart",
+      "size_bytes": 524288,
+      "verified_before_resume": 65536,
+      "sent_after_resume": 458752,
+      "sent_bytes": 524288,
+      "elapsed_ms": 287,
+      "window": 1,
+      "peak_in_flight_chunks": 1,
+      "peak_in_flight_bytes": 65536,
+      "in_flight_at_crash_chunks": 1,
+      "in_flight_at_crash_bytes": 65536,
+      "checkpoint_bytes_before_crash": 65536,
+      "resubmitted_bytes": 0,
+      "sha256": "33bc8aab40703678c3ebe94d2dd8f2afff285dd901f9234e841e4679f8204fd5",
+      "events": [
+        {
+          "stage": "setup",
+          "label": "Synthetic file prepared",
+          "detail": "524,288 bytes in a disposable local workspace."
+        },
+        {
+          "stage": "checkpoint",
+          "label": "Checkpoint committed before the first ACK",
+          "detail": "SQLite reported 65,536 durable bytes before the server was stopped."
+        },
+        {
+          "stage": "interrupted",
+          "label": "Server stopped during transfer",
+          "detail": "The client still awaited ACKs for 1 chunks (65,536 bytes). The staging files and SQLite ledger stayed on disk."
+        },
+        {
+          "stage": "resumed",
+          "label": "Transfer resumed from SQLite",
+          "detail": "The client skipped 65,536 verified bytes and sent 458,752 remaining bytes."
+        },
+        {
+          "stage": "verified",
+          "label": "Published file verified",
+          "detail": "The Python SHA-256 of the destination matched both the input and the C++ client result."
+        }
+      ]
+    },
+    "2": {
+      "scenario": "restart",
+      "size_bytes": 524288,
+      "verified_before_resume": 65536,
+      "sent_after_resume": 458752,
+      "sent_bytes": 589824,
+      "elapsed_ms": 287,
+      "window": 2,
+      "peak_in_flight_chunks": 2,
+      "peak_in_flight_bytes": 131072,
+      "in_flight_at_crash_chunks": 2,
+      "in_flight_at_crash_bytes": 131072,
+      "checkpoint_bytes_before_crash": 65536,
+      "resubmitted_bytes": 65536,
+      "sha256": "33bc8aab40703678c3ebe94d2dd8f2afff285dd901f9234e841e4679f8204fd5",
+      "events": [
+        {
+          "stage": "setup",
+          "label": "Synthetic file prepared",
+          "detail": "524,288 bytes in a disposable local workspace."
+        },
+        {
+          "stage": "checkpoint",
+          "label": "Checkpoint committed before the first ACK",
+          "detail": "SQLite reported 65,536 durable bytes before the server was stopped."
+        },
+        {
+          "stage": "interrupted",
+          "label": "Server stopped during transfer",
+          "detail": "The client still awaited ACKs for 2 chunks (131,072 bytes). The staging files and SQLite ledger stayed on disk."
+        },
+        {
+          "stage": "resumed",
+          "label": "Transfer resumed from SQLite",
+          "detail": "The client skipped 65,536 verified bytes and sent 458,752 remaining bytes."
+        },
+        {
+          "stage": "verified",
+          "label": "Published file verified",
+          "detail": "The Python SHA-256 of the destination matched both the input and the C++ client result."
+        }
+      ]
+    },
+    "4": {
+      "scenario": "restart",
+      "size_bytes": 524288,
+      "verified_before_resume": 65536,
+      "sent_after_resume": 458752,
+      "sent_bytes": 720896,
+      "elapsed_ms": 310,
+      "window": 4,
+      "peak_in_flight_chunks": 4,
+      "peak_in_flight_bytes": 262144,
+      "in_flight_at_crash_chunks": 4,
+      "in_flight_at_crash_bytes": 262144,
+      "checkpoint_bytes_before_crash": 65536,
+      "resubmitted_bytes": 196608,
+      "sha256": "33bc8aab40703678c3ebe94d2dd8f2afff285dd901f9234e841e4679f8204fd5",
+      "events": [
+        {
+          "stage": "setup",
+          "label": "Synthetic file prepared",
+          "detail": "524,288 bytes in a disposable local workspace."
+        },
+        {
+          "stage": "checkpoint",
+          "label": "Checkpoint committed before the first ACK",
+          "detail": "SQLite reported 65,536 durable bytes before the server was stopped."
+        },
+        {
+          "stage": "interrupted",
+          "label": "Server stopped during transfer",
+          "detail": "The client still awaited ACKs for 4 chunks (262,144 bytes). The staging files and SQLite ledger stayed on disk."
+        },
+        {
+          "stage": "resumed",
+          "label": "Transfer resumed from SQLite",
+          "detail": "The client skipped 65,536 verified bytes and sent 458,752 remaining bytes."
+        },
+        {
+          "stage": "verified",
+          "label": "Published file verified",
+          "detail": "The Python SHA-256 of the destination matched both the input and the C++ client result."
+        }
+      ]
+    },
+    "8": {
+      "scenario": "restart",
+      "size_bytes": 524288,
+      "verified_before_resume": 65536,
+      "sent_after_resume": 458752,
+      "sent_bytes": 983040,
+      "elapsed_ms": 258,
+      "window": 8,
+      "peak_in_flight_chunks": 8,
+      "peak_in_flight_bytes": 524288,
+      "in_flight_at_crash_chunks": 8,
+      "in_flight_at_crash_bytes": 524288,
+      "checkpoint_bytes_before_crash": 65536,
+      "resubmitted_bytes": 458752,
+      "sha256": "33bc8aab40703678c3ebe94d2dd8f2afff285dd901f9234e841e4679f8204fd5",
+      "events": [
+        {
+          "stage": "setup",
+          "label": "Synthetic file prepared",
+          "detail": "524,288 bytes in a disposable local workspace."
+        },
+        {
+          "stage": "checkpoint",
+          "label": "Checkpoint committed before the first ACK",
+          "detail": "SQLite reported 65,536 durable bytes before the server was stopped."
+        },
+        {
+          "stage": "interrupted",
+          "label": "Server stopped during transfer",
+          "detail": "The client still awaited ACKs for 8 chunks (524,288 bytes). The staging files and SQLite ledger stayed on disk."
+        },
+        {
+          "stage": "resumed",
+          "label": "Transfer resumed from SQLite",
+          "detail": "The client skipped 65,536 verified bytes and sent 458,752 remaining bytes."
+        },
+        {
+          "stage": "verified",
+          "label": "Published file verified",
+          "detail": "The Python SHA-256 of the destination matched both the input and the C++ client result."
+        }
+      ]
+    }
+  },
+  "adaptive": {
+    "1": {
+      "scenario": "adaptive",
+      "size_bytes": 524288,
+      "verified_before_resume": null,
+      "sent_after_resume": null,
+      "sent_bytes": 524288,
+      "elapsed_ms": 3464,
+      "window": 1,
+      "peak_in_flight_chunks": 1,
+      "peak_in_flight_bytes": 32768,
+      "in_flight_at_crash_chunks": null,
+      "in_flight_at_crash_bytes": null,
+      "checkpoint_bytes_before_crash": null,
+      "resubmitted_bytes": 0,
+      "sha256": "33bc8aab40703678c3ebe94d2dd8f2afff285dd901f9234e841e4679f8204fd5",
+      "events": [
+        {
+          "stage": "setup",
+          "label": "Synthetic file prepared",
+          "detail": "524,288 bytes in a disposable local workspace."
+        },
+        {
+          "stage": "adaptive",
+          "label": "Adaptive chunks observed",
+          "detail": "With a 95 ms lab ACK delay, the client sent chunks of 16,384, 32,768 bytes."
+        },
+        {
+          "stage": "verified",
+          "label": "Published file verified",
+          "detail": "The Python SHA-256 of the destination matched both the input and the C++ client result."
+        }
+      ]
+    },
+    "2": {
+      "scenario": "adaptive",
+      "size_bytes": 524288,
+      "verified_before_resume": null,
+      "sent_after_resume": null,
+      "sent_bytes": 524288,
+      "elapsed_ms": 3363,
+      "window": 2,
+      "peak_in_flight_chunks": 2,
+      "peak_in_flight_bytes": 65536,
+      "in_flight_at_crash_chunks": null,
+      "in_flight_at_crash_bytes": null,
+      "checkpoint_bytes_before_crash": null,
+      "resubmitted_bytes": 0,
+      "sha256": "33bc8aab40703678c3ebe94d2dd8f2afff285dd901f9234e841e4679f8204fd5",
+      "events": [
+        {
+          "stage": "setup",
+          "label": "Synthetic file prepared",
+          "detail": "524,288 bytes in a disposable local workspace."
+        },
+        {
+          "stage": "adaptive",
+          "label": "Adaptive chunks observed",
+          "detail": "With a 95 ms lab ACK delay, the client sent chunks of 16,384, 32,768 bytes."
+        },
+        {
+          "stage": "verified",
+          "label": "Published file verified",
+          "detail": "The Python SHA-256 of the destination matched both the input and the C++ client result."
+        }
+      ]
+    },
+    "4": {
+      "scenario": "adaptive",
+      "size_bytes": 524288,
+      "verified_before_resume": null,
+      "sent_after_resume": null,
+      "sent_bytes": 524288,
+      "elapsed_ms": 3106,
+      "window": 4,
+      "peak_in_flight_chunks": 4,
+      "peak_in_flight_bytes": 131072,
+      "in_flight_at_crash_chunks": null,
+      "in_flight_at_crash_bytes": null,
+      "checkpoint_bytes_before_crash": null,
+      "resubmitted_bytes": 0,
+      "sha256": "33bc8aab40703678c3ebe94d2dd8f2afff285dd901f9234e841e4679f8204fd5",
+      "events": [
+        {
+          "stage": "setup",
+          "label": "Synthetic file prepared",
+          "detail": "524,288 bytes in a disposable local workspace."
+        },
+        {
+          "stage": "adaptive",
+          "label": "Adaptive chunks observed",
+          "detail": "With a 95 ms lab ACK delay, the client sent chunks of 16,384, 32,768 bytes."
+        },
+        {
+          "stage": "verified",
+          "label": "Published file verified",
+          "detail": "The Python SHA-256 of the destination matched both the input and the C++ client result."
+        }
+      ]
+    },
+    "8": {
+      "scenario": "adaptive",
+      "size_bytes": 524288,
+      "verified_before_resume": null,
+      "sent_after_resume": null,
+      "sent_bytes": 524288,
+      "elapsed_ms": 2707,
+      "window": 8,
+      "peak_in_flight_chunks": 8,
+      "peak_in_flight_bytes": 262144,
+      "in_flight_at_crash_chunks": null,
+      "in_flight_at_crash_bytes": null,
+      "checkpoint_bytes_before_crash": null,
+      "resubmitted_bytes": 0,
+      "sha256": "33bc8aab40703678c3ebe94d2dd8f2afff285dd901f9234e841e4679f8204fd5",
+      "events": [
+        {
+          "stage": "setup",
+          "label": "Synthetic file prepared",
+          "detail": "524,288 bytes in a disposable local workspace."
+        },
+        {
+          "stage": "adaptive",
+          "label": "Adaptive chunks observed",
+          "detail": "With a 95 ms lab ACK delay, the client sent chunks of 16,384, 32,768 bytes."
+        },
+        {
+          "stage": "verified",
+          "label": "Published file verified",
+          "detail": "The Python SHA-256 of the destination matched both the input and the C++ client result."
+        }
+      ]
+    }
+  }
+}

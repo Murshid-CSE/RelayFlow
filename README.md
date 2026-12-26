@@ -1,8 +1,8 @@
 # RelayFlow
 
-**[Try the instant restart simulation](https://murshid-cse.github.io/Murshid-Portfolio/#work/relayflow)** · [Run the live C++ demo](https://relayflow-murshid.onrender.com/) · [Recorded trials](benchmarks/pipelining-results/trials.csv)
+**[Open the transfer lab](https://relayflow-lab.onrender.com/)** · [Restart simulation](https://murshid-cse.github.io/Murshid-Portfolio/#work/relayflow) · [Benchmark trials](benchmarks/pipelining-results/trials.csv)
 
-The simulation runs in your browser. Choose **Stop receiver** to interrupt the transfer. The live demo runs the C++ engine and can take about 15 seconds to wake after inactivity.
+Choose a scenario and window size to see a recorded C++ transfer immediately. Select **Run live transfer** for a fresh measurement. After inactivity the engine can take a minute or longer to start. The lab retries for up to two minutes and keeps the recording visible while you wait.
 
 **What survived a crash?** In [eight recorded Linux loopback trials](benchmarks/PIPELINING.md), the receiver kept the first 64 KiB of a 4 MiB file. On restart the client sent the remaining 4,128,768 bytes. All eight files matched the original SHA-256 digest.
 

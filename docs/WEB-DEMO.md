@@ -23,4 +23,27 @@ This runs the real engine and checks the three scenarios over HTTP, along with i
 
 ## Hosting
 
-Use the repository root as the Docker build context, `Dockerfile.web` as the build file, and `/healthz` as the HTTP health check. The web command reads the hosting platform's `PORT` variable. A free Render instance can sleep after inactivity, so the first visit may need time to wake the service. [Render free instances](https://render.com/docs/free)
+The [transfer lab](https://relayflow-lab.onrender.com/) serves only `demo/static/` from a static site. Changing a scenario or window displays one of twelve [recorded measurements](../demo/static/recordings.json) from the Linux C++ engine. These runs use the demo’s 512 KiB payload. The separate 4 MiB benchmark at the top of the page links to its own raw data.
+
+The [live service](https://relayflow-murshid.onrender.com/healthz) builds `Dockerfile.web` from the repository root and listens on the platform-provided `PORT`. The configured health check is `/healthz`. Local Docker runs use same-origin requests. In production the API allows credential-free requests from the exact lab origin. Deploy the API before pointing visitors to a new frontend origin.
+
+One readiness check runs on page load. After inactivity [Render may need a minute or longer to start the live engine](https://render.com/docs/free). **Run live transfer** waits for a JSON readiness response, backs off during startup and respects the shared engine’s cooldown. The lab retries only disposable synthetic runs, with a two-minute budget and at most five POST attempts. A failed request leaves the recorded data labeled and visible. Only a validated API response gets the **Verified live** label.
+
+## Reproduce the recordings
+
+Build the image above, then run the following command from the repository root. Review the output before replacing `demo/static/recordings.json`. Elapsed times vary by host. The runner verifies the output against the input and the C++ client's SHA-256 before emitting a report.
+
+```sh
+docker run --rm --network none --entrypoint python3 relayflow-web -B demo/record.py > recordings.json
+```
+
+## Check the hosted lab
+
+The browser test runs all twelve combinations against a deployment you control. It checks the recorded and live states, file digest, recovery measurements and layout on desktop and mobile.
+
+```sh
+node --test tests/engine.test.cjs
+npm install --no-save --no-package-lock playwright-core
+npx playwright-core install chromium
+node tests/hosted_demo.cjs https://relayflow-lab.onrender.com/
+```

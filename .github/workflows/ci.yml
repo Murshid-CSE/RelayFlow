@@ -32,6 +32,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Check browser startup, busy-server and outage handling
+        run: node --test tests/engine.test.cjs
       - run: docker build --target test -t relayflow-test .
       - run: docker build -t relayflow .
       - run: docker run --rm --network none relayflow

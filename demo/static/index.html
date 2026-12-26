@@ -2,11 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://relayflow-murshid.onrender.com; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Choose a bounded transfer window and see how RelayFlow's TCP checkpoints survive a server restart.">
   <meta name="theme-color" content="#10171c">
   <title>RelayFlow · Network transfer demo</title>
   <link rel="stylesheet" href="/style.css">
+  <script defer src="/engine.js"></script>
   <script defer src="/app.js"></script>
 </head>
 <body>
@@ -32,10 +36,10 @@
       <div>
         <p class="eyebrow"><span></span> RelayFlow 1.1 · Interactive network lab</p>
         <h1 id="page-title">Interrupt a transfer.<br><em>Watch it recover.</em></h1>
-        <p class="intro-text">Run the C++ engine, interrupt the receiver and see which bytes survive on disk. After inactivity the live server may take about 15 seconds to wake.</p>
+        <p class="intro-text">Explore recorded transfers instantly or run the C++ engine live. After inactivity, the first live run can take a minute or longer to start.</p>
       </div>
       <aside class="sample" aria-label="Recorded benchmark example">
-        <p class="eyebrow"><span></span> Recorded sample · Linux loopback</p>
+        <p class="eyebrow"><span></span> Separate benchmark · Linux loopback</p>
         <h2>4 MiB file <span aria-hidden="true">/</span> 8 restart trials</h2>
         <dl>
           <div><dt>Saved before crash</dt><dd>64 KiB</dd></div>
@@ -86,8 +90,9 @@
           </fieldset>
           <button id="run" class="primary-button" type="submit" disabled>
             <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m7 4 9 6-9 6V4Z"/></svg>
-            <span id="run-label">Run demo</span>
+            <span id="run-label">Run live transfer</span>
           </button>
+          <p id="engine-status" class="engine-status" role="status">Checking the transfer engine…</p>
           <noscript><p class="setup-note">Enable JavaScript to run the interactive demo.</p></noscript>
         </form>
 
@@ -107,6 +112,9 @@
           </div>
           <span class="status" id="state" data-state="ready"><span></span><span id="state-label">Ready</span></span>
         </div>
+        <div id="connection" class="connection" role="status" hidden>
+          <span id="progress-text"></span><time id="wait" aria-hidden="true"></time>
+        </div>
         <dl class="metrics" aria-label="Transfer measurements">
           <div><dt>File size</dt><dd id="size">—</dd><small id="size-exact" hidden></small></div>
           <div><dt>Payload submitted</dt><dd id="sent">—</dd><small id="sent-exact" hidden></small></div>
@@ -120,11 +128,12 @@
             <path d="M21 24h6m-14-3h-3m3 6h-3m28-6h-3m3 6h-3"/>
           </svg>
           <h3 id="empty-title">Ready for a run</h3>
-          <p id="empty-text">Run the demo to see real transfer measurements, checkpoint activity, and file verification.</p>
+          <p id="empty-text">Choose Run live transfer to measure this scenario with the C++ engine.</p>
         </div>
         <div id="error" class="error" role="alert" hidden>
           <h3>Could not complete the run</h3>
           <p id="error-text"></p>
+          <a href="#scenario-form">Return to controls</a> · <a href="https://github.com/Murshid-CSE/RelayFlow/blob/main/benchmarks/PIPELINING.md">View benchmarks</a>
         </div>
         <div id="results" class="results" hidden>
           <section id="recovery" class="recovery" aria-labelledby="recovery-title" hidden>
